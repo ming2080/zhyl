@@ -934,3 +934,18 @@ export interface LevelItem {
   };
   description?: string;
 }
+
+export interface ReportItem {
+  id: string;
+  uploadTime: string; // 2026-09-19 17:42
+  user: {
+    name: string;
+    avatar: string;
+  };
+  name: string;
+  type: string; // 体检报告 | 检验报告 | 评估报告 | 影像报告 | 专科筛查 | 随访报告
+  source: string; // 后台上传 | 机构检测 | 智能设备同步 | 社区网格录入 | 医院互联
+  uploader: string;
+  workOrderNo: string;
+  reportDate: string; // 2026-09-19
+}
