@@ -260,6 +260,17 @@ export interface AlarmEvent {
   handlerStaff: string;
 }
 
+// Video monitoring camera interface
+export interface VideoCamera {
+  id: string;
+  name: string;
+  status: string; // 实时监测中
+  aiStatus: string; // 正常 | 毫米波跌倒检测中 | 防滑滞留监控中 | 安全围栏守护中
+  elder: string;
+  bgGradient: string;
+  monitorNote: string;
+}
+
 // Finance bill transaction interface
 export interface FinanceBill {
   id: string;

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AlarmEvent } from '../types';
 import { MOCK_ALARM_EVENTS } from '../data/extendedData';
+import { VIDEO_CAMERAS, computeVideoMonitoringStats } from '../data/videoMonitoringData';
 
 interface VideoMonitoringProps {
   onNotice: (msg: string) => void;
@@ -32,40 +33,8 @@ export const VideoMonitoring: React.FC<VideoMonitoringProps> = ({
   const [activeCamera, setActiveCamera] = useState<string>('CAM-01');
   const [selectedAlarm, setSelectedAlarm] = useState<AlarmEvent | null>(null);
 
-  const cameras = [
-    {
-      id: 'CAM-01',
-      name: '康乐家园3栋502 - 客厅起居区',
-      status: '实时监测中',
-      aiStatus: '正常',
-      elder: '高素琴 (82岁)',
-      bgGradient: 'from-slate-800 to-slate-900',
-    },
-    {
-      id: 'CAM-02',
-      name: '金色家园2栋301 - 卧室床边区域',
-      status: '实时监测中',
-      aiStatus: '毫米波跌倒检测中',
-      elder: '钱宏业 (79岁)',
-      bgGradient: 'from-slate-800 to-slate-900',
-    },
-    {
-      id: 'CAM-03',
-      name: '颐和雅苑5栋603 - 洗手间门口通道',
-      status: '实时监测中',
-      aiStatus: '防滑滞留监控中',
-      elder: '周金凤 (85岁)',
-      bgGradient: 'from-slate-800 to-slate-900',
-    },
-    {
-      id: 'CAM-04',
-      name: '文景华庭6栋801 - 阳台活动监测点',
-      status: '实时监测中',
-      aiStatus: '安全围栏守护中',
-      elder: '许桂兰 (83岁)',
-      bgGradient: 'from-slate-800 to-slate-900',
-    },
-  ];
+  const cameras = VIDEO_CAMERAS;
+  const videoStats = useMemo(() => computeVideoMonitoringStats(VIDEO_CAMERAS), []);
 
   const filteredAlarms = useMemo(() => {
     return alarms
@@ -107,7 +76,7 @@ export const VideoMonitoring: React.FC<VideoMonitoringProps> = ({
             </h2>
             <span className="flex items-center space-x-1.5 text-xs text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
               <Radio className="w-3 h-3 animate-pulse text-emerald-600" />
-              <span>4路视频流在线守护</span>
+              <span>{videoStats.onlineCount}路视频流在线守护</span>
             </span>
           </div>
           <div className="text-xs text-gray-400">
@@ -149,7 +118,7 @@ export const VideoMonitoring: React.FC<VideoMonitoringProps> = ({
                     <div className="text-center space-y-1">
                       <Activity className="w-8 h-8 mx-auto text-emerald-400 animate-pulse" />
                       <div className="text-[10px] text-gray-300 font-mono">
-                        姿态监测算法运行中 · 0 跌倒风险
+                        {cam.monitorNote}
                       </div>
                     </div>
                   </div>
