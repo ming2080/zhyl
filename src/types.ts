@@ -883,6 +883,34 @@ export interface PointsRuleConfig {
   specifyProduct: boolean; // 仅指定商品可用积分抵扣
 }
 
+// 成长值规则（营销-成长值规则）接口：与成长值规则页展示一致
+export type GrowthActivityKey =
+  | 'register'
+  | 'login'
+  | 'like'
+  | 'fav'
+  | 'share'
+  | 'comment'
+  | 'post';
+
+export interface GrowthActivityRule {
+  key: GrowthActivityKey;
+  label: string; // 注册 / 登录 / 点赞 / 收藏 / 分享 / 评论 / 发布动态
+  enabled: boolean;
+  points: number; // 开启时获取的成长值
+}
+
+export interface GrowthRuleConfig {
+  activities: GrowthActivityRule[];
+  orderRuleType: 'spend' | 'count'; // 订单获取规则：按消费金额 / 按消费笔数
+  spendAmount: number; // 每消费 N 元
+  spendPoints: number; // 每消费 N 元获取 N 分
+  orderCount: number; // 每消费 N 笔（展示用，固定为 1 笔）
+  orderPoints: number; // 每消费 1 笔获取 N 分
+  validityType: 'permanent' | 'days';
+  validityDays: number; // 获取后 N 天内有效
+}
+
 // 优惠券管理（营销-优惠券）接口：与优惠券管理页展示一致
 export interface CouponItem {
   id: string;

@@ -1,45 +1,97 @@
-import React, { useState } from 'react';
-import { Check, CheckCircle2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Check, CheckCircle2, RotateCcw, TrendingUp } from 'lucide-react';
+import type { GrowthActivityKey } from '../types';
+import {
+  DEFAULT_GROWTH_RULE,
+  GROWTH_ACTIVITY_ITEMS,
+  describeGrowthRule,
+} from '../data/growthRuleData';
 
 interface GrowthRuleManagementProps {
   onNotice: (msg: string) => void;
 }
 
 export const GrowthRuleManagement: React.FC<GrowthRuleManagementProps> = ({ onNotice }) => {
-  // Activity growth points (Matches Screenshot 6)
-  const [registerChecked, setRegisterChecked] = useState(true);
-  const [registerPoints, setRegisterPoints] = useState('100');
-
-  const [loginChecked, setLoginChecked] = useState(true);
-  const [loginPoints, setLoginPoints] = useState('100');
-
-  const [likeChecked, setLikeChecked] = useState(true);
-  const [likePoints, setLikePoints] = useState('100');
-
-  const [favChecked, setFavChecked] = useState(true);
-  const [favPoints, setFavPoints] = useState('100');
-
-  const [shareChecked, setShareChecked] = useState(true);
-  const [sharePoints, setSharePoints] = useState('100');
-
-  const [commentChecked, setCommentChecked] = useState(true);
-  const [commentPoints, setCommentPoints] = useState('100');
-
-  const [postChecked, setPostChecked] = useState(true);
-  const [postPoints, setPostPoints] = useState('100');
+  // 行为成长值（初始值取自成长值规则默认配置 src/data/growthRuleData.ts）
+  const [activityEnabled, setActivityEnabled] = useState<Record<GrowthActivityKey, boolean>>(
+    Object.fromEntries(
+      DEFAULT_GROWTH_RULE.activities.map((item) => [item.key, item.enabled]),
+    ) as Record<GrowthActivityKey, boolean>,
+  );
+  const [activityPoints, setActivityPoints] = useState<Record<GrowthActivityKey, string>>(
+    Object.fromEntries(
+      DEFAULT_GROWTH_RULE.activities.map((item) => [item.key, String(item.points)]),
+    ) as Record<GrowthActivityKey, string>,
+  );
 
   // Order acquisition rule
-  const [orderRuleType, setOrderRuleType] = useState<'spend' | 'count'>('spend');
-  const [spendAmount, setSpendAmount] = useState('1000');
-  const [spendPoints, setSpendPoints] = useState('100');
-  const [orderCount, setOrderCount] = useState('1');
-  const [orderPoints, setOrderPoints] = useState('50');
+  const [orderRuleType, setOrderRuleType] = useState<'spend' | 'count'>(
+    DEFAULT_GROWTH_RULE.orderRuleType,
+  );
+  const [spendAmount, setSpendAmount] = useState(String(DEFAULT_GROWTH_RULE.spendAmount));
+  const [spendPoints, setSpendPoints] = useState(String(DEFAULT_GROWTH_RULE.spendPoints));
+  const [orderCount, setOrderCount] = useState(String(DEFAULT_GROWTH_RULE.orderCount));
+  const [orderPoints, setOrderPoints] = useState(String(DEFAULT_GROWTH_RULE.orderPoints));
 
   // Validity
-  const [validityType, setValidityType] = useState<'permanent' | 'days'>('permanent');
-  const [validityDays, setValidityDays] = useState('365');
+  const [validityType, setValidityType] = useState<'permanent' | 'days'>(
+    DEFAULT_GROWTH_RULE.validityType,
+  );
+  const [validityDays, setValidityDays] = useState(String(DEFAULT_GROWTH_RULE.validityDays));
 
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  // 规则摘要随表单实时联动
+  const ruleSummary = useMemo(
+    () =>
+      describeGrowthRule({
+        activities: GROWTH_ACTIVITY_ITEMS.map((item) => ({
+          ...item,
+          enabled: activityEnabled[item.key],
+          points: Number(activityPoints[item.key]) || 0,
+        })),
+        orderRuleType,
+        spendAmount: Number(spendAmount) || 0,
+        spendPoints: Number(spendPoints) || 0,
+        orderCount: Number(orderCount) || 0,
+        orderPoints: Number(orderPoints) || 0,
+        validityType,
+        validityDays: Number(validityDays) || 0,
+      }),
+    [
+      activityEnabled,
+      activityPoints,
+      orderRuleType,
+      spendAmount,
+      spendPoints,
+      orderCount,
+      orderPoints,
+      validityType,
+      validityDays,
+    ],
+  );
+
+  const handleReset = () => {
+    setActivityEnabled(
+      Object.fromEntries(
+        DEFAULT_GROWTH_RULE.activities.map((item) => [item.key, item.enabled]),
+      ) as Record<GrowthActivityKey, boolean>,
+    );
+    setActivityPoints(
+      Object.fromEntries(
+        DEFAULT_GROWTH_RULE.activities.map((item) => [item.key, String(item.points)]),
+      ) as Record<GrowthActivityKey, string>,
+    );
+    setOrderRuleType(DEFAULT_GROWTH_RULE.orderRuleType);
+    setSpendAmount(String(DEFAULT_GROWTH_RULE.spendAmount));
+    setSpendPoints(String(DEFAULT_GROWTH_RULE.spendPoints));
+    setOrderCount(String(DEFAULT_GROWTH_RULE.orderCount));
+    setOrderPoints(String(DEFAULT_GROWTH_RULE.orderPoints));
+    setValidityType(DEFAULT_GROWTH_RULE.validityType);
+    setValidityDays(String(DEFAULT_GROWTH_RULE.validityDays));
+    setSavedSuccess(false);
+    onNotice('已恢复长者成长值规则默认值');
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,152 +110,32 @@ export const GrowthRuleManagement: React.FC<GrowthRuleManagementProps> = ({ onNo
         </div>
 
         <form onSubmit={handleSave} className="space-y-5 max-w-2xl">
-          {/* 注册 */}
-          <div className="flex items-center">
-            <label className="w-24 text-gray-600">注册</label>
-            <div className="flex items-center space-x-3">
-              <input
-                type="checkbox"
-                checked={registerChecked}
-                onChange={(e) => setRegisterChecked(e.target.checked)}
-                className="rounded text-[#10b981] accent-[#10b981]"
-              />
-              <span className="text-gray-600">获取</span>
-              <input
-                type="number"
-                value={registerPoints}
-                onChange={(e) => setRegisterPoints(e.target.value)}
-                disabled={!registerChecked}
-                className="w-36 px-3 py-1.5 border border-gray-200 rounded-md text-gray-800 text-xs font-mono disabled:bg-gray-50 focus:outline-none focus:border-[#10b981]"
-              />
+          {/* 行为成长值：七项行为由数据层配置渲染 */}
+          {GROWTH_ACTIVITY_ITEMS.map((item) => (
+            <div key={item.key} className="flex items-center">
+              <label className="w-24 text-gray-600">{item.label}</label>
+              <div className="flex items-center space-x-3">
+                <input
+                  type="checkbox"
+                  checked={activityEnabled[item.key]}
+                  onChange={(e) =>
+                    setActivityEnabled((prev) => ({ ...prev, [item.key]: e.target.checked }))
+                  }
+                  className="rounded text-[#10b981] accent-[#10b981]"
+                />
+                <span className="text-gray-600">获取</span>
+                <input
+                  type="number"
+                  value={activityPoints[item.key]}
+                  onChange={(e) =>
+                    setActivityPoints((prev) => ({ ...prev, [item.key]: e.target.value }))
+                  }
+                  disabled={!activityEnabled[item.key]}
+                  className="w-36 px-3 py-1.5 border border-gray-200 rounded-md text-gray-800 text-xs font-mono disabled:bg-gray-50 focus:outline-none focus:border-[#10b981]"
+                />
+              </div>
             </div>
-          </div>
-
-          {/* 登录 */}
-          <div className="flex items-center">
-            <label className="w-24 text-gray-600">登录</label>
-            <div className="flex items-center space-x-3">
-              <input
-                type="checkbox"
-                checked={loginChecked}
-                onChange={(e) => setLoginChecked(e.target.checked)}
-                className="rounded text-[#10b981] accent-[#10b981]"
-              />
-              <span className="text-gray-600">获取</span>
-              <input
-                type="number"
-                value={loginPoints}
-                onChange={(e) => setLoginPoints(e.target.value)}
-                disabled={!loginChecked}
-                className="w-36 px-3 py-1.5 border border-gray-200 rounded-md text-gray-800 text-xs font-mono disabled:bg-gray-50 focus:outline-none focus:border-[#10b981]"
-              />
-            </div>
-          </div>
-
-          {/* 点赞 */}
-          <div className="flex items-center">
-            <label className="w-24 text-gray-600">点赞</label>
-            <div className="flex items-center space-x-3">
-              <input
-                type="checkbox"
-                checked={likeChecked}
-                onChange={(e) => setLikeChecked(e.target.checked)}
-                className="rounded text-[#10b981] accent-[#10b981]"
-              />
-              <span className="text-gray-600">获取</span>
-              <input
-                type="number"
-                value={likePoints}
-                onChange={(e) => setLikePoints(e.target.value)}
-                disabled={!likeChecked}
-                className="w-36 px-3 py-1.5 border border-gray-200 rounded-md text-gray-800 text-xs font-mono disabled:bg-gray-50 focus:outline-none focus:border-[#10b981]"
-              />
-            </div>
-          </div>
-
-          {/* 收藏 */}
-          <div className="flex items-center">
-            <label className="w-24 text-gray-600">收藏</label>
-            <div className="flex items-center space-x-3">
-              <input
-                type="checkbox"
-                checked={favChecked}
-                onChange={(e) => setFavChecked(e.target.checked)}
-                className="rounded text-[#10b981] accent-[#10b981]"
-              />
-              <span className="text-gray-600">获取</span>
-              <input
-                type="number"
-                value={favPoints}
-                onChange={(e) => setFavPoints(e.target.value)}
-                disabled={!favChecked}
-                className="w-36 px-3 py-1.5 border border-gray-200 rounded-md text-gray-800 text-xs font-mono disabled:bg-gray-50 focus:outline-none focus:border-[#10b981]"
-              />
-            </div>
-          </div>
-
-          {/* 分享 */}
-          <div className="flex items-center">
-            <label className="w-24 text-gray-600">分享</label>
-            <div className="flex items-center space-x-3">
-              <input
-                type="checkbox"
-                checked={shareChecked}
-                onChange={(e) => setShareChecked(e.target.checked)}
-                className="rounded text-[#10b981] accent-[#10b981]"
-              />
-              <span className="text-gray-600">获取</span>
-              <input
-                type="number"
-                value={sharePoints}
-                onChange={(e) => setSharePoints(e.target.value)}
-                disabled={!shareChecked}
-                className="w-36 px-3 py-1.5 border border-gray-200 rounded-md text-gray-800 text-xs font-mono disabled:bg-gray-50 focus:outline-none focus:border-[#10b981]"
-              />
-            </div>
-          </div>
-
-          {/* 评论 */}
-          <div className="flex items-center">
-            <label className="w-24 text-gray-600">评论</label>
-            <div className="flex items-center space-x-3">
-              <input
-                type="checkbox"
-                checked={commentChecked}
-                onChange={(e) => setCommentChecked(e.target.checked)}
-                className="rounded text-[#10b981] accent-[#10b981]"
-              />
-              <span className="text-gray-600">获取</span>
-              <input
-                type="number"
-                value={commentPoints}
-                onChange={(e) => setCommentPoints(e.target.value)}
-                disabled={!commentChecked}
-                className="w-36 px-3 py-1.5 border border-gray-200 rounded-md text-gray-800 text-xs font-mono disabled:bg-gray-50 focus:outline-none focus:border-[#10b981]"
-              />
-            </div>
-          </div>
-
-          {/* 发布动态 */}
-          <div className="flex items-center">
-            <label className="w-24 text-gray-600">发布动态</label>
-            <div className="flex items-center space-x-3">
-              <input
-                type="checkbox"
-                checked={postChecked}
-                onChange={(e) => setPostChecked(e.target.checked)}
-                className="rounded text-[#10b981] accent-[#10b981]"
-              />
-              <span className="text-gray-600">获取</span>
-              <input
-                type="number"
-                value={postPoints}
-                onChange={(e) => setPostPoints(e.target.value)}
-                disabled={!postChecked}
-                className="w-36 px-3 py-1.5 border border-gray-200 rounded-md text-gray-800 text-xs font-mono disabled:bg-gray-50 focus:outline-none focus:border-[#10b981]"
-              />
-            </div>
-          </div>
+          ))}
 
           {/* 订单获取规则 */}
           <div className="flex items-start pt-2">
@@ -308,6 +240,14 @@ export const GrowthRuleManagement: React.FC<GrowthRuleManagementProps> = ({ onNo
             >
               保存
             </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="px-4 py-2 border border-gray-200 text-gray-600 rounded-md hover:bg-gray-50 font-medium transition-colors flex items-center space-x-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>恢复默认</span>
+            </button>
             {savedSuccess && (
               <span className="flex items-center text-emerald-600 space-x-1 font-medium">
                 <CheckCircle2 className="w-4 h-4" />
@@ -316,6 +256,20 @@ export const GrowthRuleManagement: React.FC<GrowthRuleManagementProps> = ({ onNo
             )}
           </div>
         </form>
+
+        {/* 规则摘要：随表单实时联动 */}
+        <div className="max-w-2xl bg-emerald-50/60 border border-emerald-100 rounded-lg p-4 space-y-1.5">
+          <div className="flex items-center space-x-2 text-gray-800 font-medium">
+            <TrendingUp className="w-4 h-4 text-[#10b981]" />
+            <span>规则摘要</span>
+          </div>
+          {ruleSummary.map((line) => (
+            <p key={line} className="flex items-center space-x-2 text-gray-600">
+              <Check className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
+              <span>{line}</span>
+            </p>
+          ))}
+        </div>
       </div>
     </div>
   );
