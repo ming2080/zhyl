@@ -988,3 +988,48 @@ export interface ReportItem {
   workOrderNo: string;
   reportDate: string; // 2026-09-19
 }
+
+// 系统设置（员工 / 角色 / 药品单位 / 操作日志，见 src/data/settingsData.ts）
+
+export interface SettingsStaffItem {
+  id: string;
+  staffNo: string;
+  name: string;
+  role: string;
+  phone: string;
+  remark: string;
+  updatedBy: string;
+  updatedTime: string;
+  status: boolean;
+  avatar?: string;
+}
+
+export interface SettingsRoleItem {
+  id: string;
+  roleName: string;
+  staffCount: number;
+  remark: string;
+  updatedBy: string;
+  updatedTime: string;
+  status: boolean;
+}
+
+export interface SettingsDrugUnitItem {
+  id: string;
+  seq: number;
+  unitName: string;
+  relatedCount: number;
+  updatedBy: string;
+  updatedTime: string;
+  status: boolean;
+}
+
+export interface SettingsOpLogItem {
+  id: string;
+  time: string;
+  operator: string;
+  staffNo: string;
+  ip: string;
+  module: string;
+  detail: string;
+}
