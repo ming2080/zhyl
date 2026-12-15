@@ -1,6 +1,16 @@
 import React, { useState, useMemo } from 'react';
 import { Search, RotateCcw, Plus, X, Calendar, Video } from 'lucide-react';
 import { SubPageId, LectureVideoItem, LectureTagItem } from '../../types';
+import {
+  DEFAULT_LECTURE_COVER,
+  DEFAULT_LECTURE_TAGS,
+  INITIAL_LECTURE_TAGS,
+  INITIAL_LECTURE_VIDEOS,
+  LECTURE_VIDEO_STATUSES,
+  computeLectureTagSummary,
+  computeLectureVideoSummary,
+} from '../../data/lectureData';
+import { LectureTagSummaryStrip, LectureVideoSummaryStrip } from './LectureSummaryStrip';
 
 interface LectureManagementProps {
   subPageId: SubPageId;
@@ -8,134 +18,13 @@ interface LectureManagementProps {
   onConfirmDelete: (title: string, message: string, onConfirm: () => void) => void;
 }
 
-const INITIAL_VIDEOS: LectureVideoItem[] = [
-  {
-    id: 'LEC_001',
-    title: '老年人如何科学合理地补充维生素与微量元素？',
-    tags: ['老年健康', '健康饮食'],
-    likesCount: 1001,
-    collectsCount: 210,
-    sharesCount: 100,
-    commentsCount: 6,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-15 10:09:09',
-    status: '已发布',
-    coverImage: 'https://images.unsplash.com/photo-1505751172876-fa1923c5c528?w=200&auto=format&fit=crop&q=80',
-    videoUrl: 'https://example.com/video/vitamin.mp4',
-    intro: '特邀营养科主任详细拆解老年人体内微量元素吸收机制与补钙指南。',
-  },
-  {
-    id: 'LEC_002',
-    title: '太极拳二十四式全套跟练教学（分解动作带读）',
-    tags: ['健身运动', '中医养生'],
-    likesCount: 850,
-    collectsCount: 190,
-    sharesCount: 85,
-    commentsCount: 12,
-    updater: '张教练',
-    lastUpdateTime: '2026-09-13 14:20:00',
-    status: '已发布',
-    coverImage: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=200&auto=format&fit=crop&q=80',
-    videoUrl: 'https://example.com/video/taichi.mp4',
-    intro: '适合高龄长者打基功的太极教程，修身养性，增强平衡力。',
-  },
-  {
-    id: 'LEC_003',
-    title: '老年高血压居家血压监测注意事项与误区辟谣',
-    tags: ['慢病管理', '老年健康'],
-    likesCount: 620,
-    collectsCount: 140,
-    sharesCount: 70,
-    commentsCount: 8,
-    updater: '陈医师',
-    lastUpdateTime: '2026-09-10 09:30:00',
-    status: '已发布',
-    coverImage: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=200&auto=format&fit=crop&q=80',
-    videoUrl: 'https://example.com/video/bp.mp4',
-    intro: '正确使用袖带式血压计，记录晨起与睡前双峰曲线。',
-  },
-  {
-    id: 'LEC_004',
-    title: '健身气功·八段锦完整动作要领与呼吸配合实操',
-    tags: ['中医养生', '健身运动'],
-    likesCount: 1420,
-    collectsCount: 310,
-    sharesCount: 180,
-    commentsCount: 24,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-07 16:00:00',
-    status: '已发布',
-    coverImage: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=200&auto=format&fit=crop&q=80',
-    videoUrl: 'https://example.com/video/baduanjin.mp4',
-    intro: '柔和缓慢，圆活连贯，松紧结合，动静相兼。',
-  },
-  {
-    id: 'LEC_005',
-    title: '膝关节退行性病变的日常防范与居家康复操',
-    tags: ['慢病管理', '老年健康'],
-    likesCount: 510,
-    collectsCount: 115,
-    sharesCount: 45,
-    commentsCount: 5,
-    updater: '赵医生',
-    lastUpdateTime: '2026-09-03 11:10:00',
-    status: '已发布',
-    coverImage: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=200&auto=format&fit=crop&q=80',
-    videoUrl: 'https://example.com/video/knee.mp4',
-    intro: '保护关节软骨，加强股四头肌力量锻炼。',
-  },
-];
-
-const INITIAL_TAGS: LectureTagItem[] = [
-  {
-    id: 'LTAG_001',
-    name: '健康饮食',
-    videoCount: 500,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-18 10:09:09',
-    status: '启用',
-  },
-  {
-    id: 'LTAG_002',
-    name: '老年健康',
-    videoCount: 450,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-16 15:20:00',
-    status: '启用',
-  },
-  {
-    id: 'LTAG_003',
-    name: '中医养生',
-    videoCount: 380,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-13 09:40:00',
-    status: '启用',
-  },
-  {
-    id: 'LTAG_004',
-    name: '健身运动',
-    videoCount: 310,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-09 11:15:00',
-    status: '启用',
-  },
-  {
-    id: 'LTAG_005',
-    name: '慢病管理',
-    videoCount: 280,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-05 14:00:00',
-    status: '启用',
-  },
-];
-
 export const LectureManagement: React.FC<LectureManagementProps> = ({
   subPageId,
   onNotice,
   onConfirmDelete,
 }) => {
-  const [videos, setVideos] = useState<LectureVideoItem[]>(INITIAL_VIDEOS);
-  const [tags, setTags] = useState<LectureTagItem[]>(INITIAL_TAGS);
+  const [videos, setVideos] = useState<LectureVideoItem[]>(INITIAL_LECTURE_VIDEOS);
+  const [tags, setTags] = useState<LectureTagItem[]>(INITIAL_LECTURE_TAGS);
 
   // Filters
   const [keyword, setKeyword] = useState('');
@@ -154,7 +43,7 @@ export const LectureManagement: React.FC<LectureManagementProps> = ({
     title: '',
     tags: ['老年健康'],
     status: '已发布',
-    coverImage: 'https://images.unsplash.com/photo-1505751172876-fa1923c5c528?w=200&auto=format&fit=crop&q=80',
+    coverImage: DEFAULT_LECTURE_COVER,
     intro: '',
   });
 
@@ -169,15 +58,20 @@ export const LectureManagement: React.FC<LectureManagementProps> = ({
     status: '启用',
   });
 
+  const videoSummary = useMemo(() => computeLectureVideoSummary(videos), [videos]);
+  const tagSummary = useMemo(() => computeLectureTagSummary(tags), [tags]);
+
   const filteredVideos = useMemo(() => {
     let list = [...videos];
     if (statusFilter !== '全部') list = list.filter((v) => v.status === statusFilter);
+    if (dateStart) list = list.filter((v) => v.lastUpdateTime.slice(0, 10) >= dateStart);
+    if (dateEnd) list = list.filter((v) => v.lastUpdateTime.slice(0, 10) <= dateEnd);
     if (keyword) {
       const k = keyword.toLowerCase();
       list = list.filter((v) => v.title.toLowerCase().includes(k) || v.tags.some((t) => t.toLowerCase().includes(k)));
     }
     return list.sort((a, b) => b.lastUpdateTime.localeCompare(a.lastUpdateTime));
-  }, [videos, statusFilter, keyword]);
+  }, [videos, statusFilter, keyword, dateStart, dateEnd]);
 
   const filteredTags = useMemo(() => {
     let list = [...tags];
@@ -195,9 +89,9 @@ export const LectureManagement: React.FC<LectureManagementProps> = ({
     } else {
       setVideoForm({
         title: '',
-        tags: ['老年健康', '健康饮食'],
+        tags: [...DEFAULT_LECTURE_TAGS],
         status: '已发布',
-        coverImage: 'https://images.unsplash.com/photo-1505751172876-fa1923c5c528?w=200&auto=format&fit=crop&q=80',
+        coverImage: DEFAULT_LECTURE_COVER,
         intro: '',
       });
       setVideoModal({ isOpen: true, item: null, isCreate: true });
@@ -309,8 +203,11 @@ export const LectureManagement: React.FC<LectureManagementProps> = ({
                 className="border border-gray-200 rounded-md px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:border-[#10b981]"
               >
                 <option value="全部">全部状态</option>
-                <option value="已发布">已发布</option>
-                <option value="草稿">草稿</option>
+                {LECTURE_VIDEO_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -363,6 +260,8 @@ export const LectureManagement: React.FC<LectureManagementProps> = ({
             </div>
           </div>
         </div>
+
+        <LectureVideoSummaryStrip summary={videoSummary} />
 
         <div className="bg-white rounded-xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] overflow-hidden">
           <div className="p-4 flex items-center justify-between border-b border-gray-100">
@@ -541,6 +440,8 @@ export const LectureManagement: React.FC<LectureManagementProps> = ({
           </button>
         </div>
       </div>
+
+      <LectureTagSummaryStrip summary={tagSummary} />
 
       <div className="bg-white rounded-xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] overflow-hidden">
         <div className="p-4 flex items-center justify-end border-b border-gray-100">
