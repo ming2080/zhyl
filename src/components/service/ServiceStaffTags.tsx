@@ -1,6 +1,16 @@
 import React, { useState, useMemo } from 'react';
 import { Search, RotateCcw, Plus, X, Calendar } from 'lucide-react';
 import { ServiceTagItem, INITIAL_SERVICE_TAGS } from '../../data/serviceData';
+import {
+  SERVICE_TAG_CURRENT_UPDATER,
+  SERVICE_TAG_STATUS_OPTIONS,
+  SERVICE_TAG_UPDATE_TIME,
+  getServiceTagDateRange,
+  matchesServiceTagStatus,
+  summarizeServiceTags,
+  type ServiceTagStatusFilter,
+} from '../../data/serviceTagData';
+import { ServiceTagSummaryStrip } from './ServiceTagSummaryStrip';
 
 interface ServiceStaffTagsProps {
   onNotice: (msg: string) => void;
@@ -12,6 +22,7 @@ export const ServiceStaffTags: React.FC<ServiceStaffTagsProps> = ({ onNotice }) 
 
   // Filters (Screenshot 6)
   const [tagNameFilter, setTagNameFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<ServiceTagStatusFilter>('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
@@ -25,12 +36,17 @@ export const ServiceStaffTags: React.FC<ServiceStaffTagsProps> = ({ onNotice }) 
     return tags
       .filter((item) => {
         if (tagNameFilter && !item.name.includes(tagNameFilter.trim())) return false;
+        if (!matchesServiceTagStatus(item, statusFilter)) return false;
         if (startDate && item.lastUpdateTime.slice(0, 10) < startDate) return false;
         if (endDate && item.lastUpdateTime.slice(0, 10) > endDate) return false;
         return true;
       })
       .sort((a, b) => new Date(b.lastUpdateTime).getTime() - new Date(a.lastUpdateTime).getTime());
-  }, [tags, tagNameFilter, startDate, endDate]);
+  }, [tags, tagNameFilter, statusFilter, startDate, endDate]);
+
+  // 汇总与日期边界全部由标签数据派生，增删改 / 启停后随之联动
+  const summary = useMemo(() => summarizeServiceTags(tags), [tags]);
+  const { minDate, maxDate } = useMemo(() => getServiceTagDateRange(tags), [tags]);
 
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.checked) {
@@ -50,6 +66,7 @@ export const ServiceStaffTags: React.FC<ServiceStaffTagsProps> = ({ onNotice }) 
 
   const handleResetFilters = () => {
     setTagNameFilter('');
+    setStatusFilter('');
     setStartDate('');
     setEndDate('');
     onNotice('已重置服务人员标签检索条件');
@@ -64,6 +81,7 @@ export const ServiceStaffTags: React.FC<ServiceStaffTagsProps> = ({ onNotice }) 
   const handleDelete = (tag: ServiceTagItem) => {
     if (confirm(`确认删除服务人员标签【${tag.name}】？`)) {
       setTags(tags.filter((t) => t.id !== tag.id));
+      setSelectedIds(selectedIds.filter((id) => id !== tag.id));
       onNotice(`已删除服务人员标签【${tag.name}】`);
     }
   };
@@ -88,6 +106,10 @@ export const ServiceStaffTags: React.FC<ServiceStaffTagsProps> = ({ onNotice }) 
       alert('请填写标签名称');
       return;
     }
+    if (tags.some((t) => t.name === formTagName.trim() && t.id !== editingTag?.id)) {
+      alert('已存在同名标签，请更换标签名称');
+      return;
+    }
 
     if (editingTag) {
       const updated = tags.map((t) =>
@@ -96,8 +118,8 @@ export const ServiceStaffTags: React.FC<ServiceStaffTagsProps> = ({ onNotice }) 
               ...t,
               name: formTagName.trim(),
               enabled: formEnabled,
-              lastUpdater: '当前管理员',
-              lastUpdateTime: '2026-09-19 16:30:00',
+              lastUpdater: SERVICE_TAG_CURRENT_UPDATER,
+              lastUpdateTime: SERVICE_TAG_UPDATE_TIME,
             }
           : t
       );
@@ -108,8 +130,8 @@ export const ServiceStaffTags: React.FC<ServiceStaffTagsProps> = ({ onNotice }) 
         id: `tag-${Date.now()}`,
         name: formTagName.trim(),
         staffCount: 0,
-        lastUpdater: '当前管理员',
-        lastUpdateTime: '2026-09-19 16:30:00',
+        lastUpdater: SERVICE_TAG_CURRENT_UPDATER,
+        lastUpdateTime: SERVICE_TAG_UPDATE_TIME,
         enabled: formEnabled,
       };
       setTags([newTag, ...tags]);
@@ -142,12 +164,28 @@ export const ServiceStaffTags: React.FC<ServiceStaffTagsProps> = ({ onNotice }) 
           </div>
 
           <div className="flex items-center space-x-2">
+            <span className="text-gray-500 whitespace-nowrap">状态</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as ServiceTagStatusFilter)}
+              className="w-28 px-3 py-1.5 border border-gray-200 rounded-md text-gray-700 bg-white focus:outline-none focus:border-[#10b981]"
+            >
+              <option value="">全部</option>
+              {SERVICE_TAG_STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center space-x-2">
             <span className="text-gray-500 whitespace-nowrap">更新日期</span>
             <div className="flex items-center space-x-2">
               <input
                 type="date"
-                min="2026-09-01"
-                max="2026-09-19"
+                min={minDate}
+                max={maxDate}
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="w-36 px-2.5 py-1.5 border border-gray-200 rounded-md text-gray-700 text-xs focus:outline-none focus:border-[#10b981]"
@@ -155,8 +193,8 @@ export const ServiceStaffTags: React.FC<ServiceStaffTagsProps> = ({ onNotice }) 
               <span className="text-gray-400">~</span>
               <input
                 type="date"
-                min="2026-09-01"
-                max="2026-09-19"
+                min={minDate}
+                max={maxDate}
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="w-36 px-2.5 py-1.5 border border-gray-200 rounded-md text-gray-700 text-xs focus:outline-none focus:border-[#10b981]"
@@ -183,10 +221,14 @@ export const ServiceStaffTags: React.FC<ServiceStaffTagsProps> = ({ onNotice }) 
         </div>
       </div>
 
+      <ServiceTagSummaryStrip summary={summary} />
+
       {/* Main Table Card (Screenshot 6) */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] overflow-hidden">
         {/* Top Actions */}
-        <div className="p-4 flex items-center justify-end space-x-3 border-b border-gray-100">
+        <div className="p-4 flex items-center justify-between border-b border-gray-100">
+          <span className="text-gray-500">共 {filteredTags.length} 个标签</span>
+          <div className="flex items-center space-x-3">
           <button
             onClick={handleOpenCreate}
             className="px-4 py-1.5 bg-[#10b981] hover:bg-[#059669] text-white rounded-md font-medium transition-colors"
@@ -205,6 +247,7 @@ export const ServiceStaffTags: React.FC<ServiceStaffTagsProps> = ({ onNotice }) 
           >
             批量操作
           </button>
+          </div>
         </div>
 
         {/* Table */}
