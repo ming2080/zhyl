@@ -12,127 +12,21 @@ import {
   X,
   Check,
 } from 'lucide-react';
+import {
+  BROADCAST_RECIPIENT_ALL,
+  BROADCAST_RECIPIENT_PART,
+  BROADCAST_SAMPLE_PRODUCTS,
+  BROADCAST_SEND_METHODS,
+  BROADCAST_STATUS_OPTIONS,
+  INITIAL_BROADCAST_MESSAGES,
+  getBroadcastDateRange,
+  summarizeBroadcastMessages,
+} from '../data/broadcastData';
+import type { BroadcastMessage, BroadcastSendMethod } from '../data/broadcastData';
+import { BroadcastSummaryStrip } from './BroadcastSummaryStrip';
 
-export interface BroadcastMessage {
-  id: string;
-  sendTime: string; // 2026-09-19 15:30:00 (descending)
-  title: string;
-  status: '待发送' | '已发送' | '发送中';
-  content: string; // 报告类型/消息内容
-  recipient: string; // 所有用户, 高龄独居长者...
-  sendMethod: '系统消息' | '短信' | '会话消息';
-}
+export type { BroadcastMessage };
 
-const INITIAL_BROADCAST_MESSAGES: BroadcastMessage[] = [
-  {
-    id: 'msg-01',
-    sendTime: '2026-09-19 16:40',
-    title: '重阳节敬老义诊与慢病筛查活动安排',
-    status: '待发送',
-    content: '尊敬的长者及家属：社区卫生中心将于本周六开展免费心电、骨密度与眼底筛查，请按时前往或预约上门。',
-    recipient: '所有用户',
-    sendMethod: '系统消息',
-  },
-  {
-    id: 'msg-02',
-    sendTime: '2026-09-19 11:15',
-    title: '秋季流感疫苗及肺炎球菌疫苗接种通知',
-    status: '待发送',
-    content: '亲爱的长者：秋季呼吸道疾病高发，针对65岁以上长者的免费流感疫苗接种已开放预约，点击查看预约网点。',
-    recipient: '所有用户',
-    sendMethod: '系统消息',
-  },
-  {
-    id: 'msg-03',
-    sendTime: '2026-09-18 17:20',
-    title: '长护险定点居家上门助浴服务补贴公示',
-    status: '已发送',
-    content: '长护险定点参保家庭请注意，9月份失能等级评定及助浴、康复护理自负抵扣账单已同步更新，请核对。',
-    recipient: '所有用户',
-    sendMethod: '系统消息',
-  },
-  {
-    id: 'msg-04',
-    sendTime: '2026-09-18 10:30',
-    title: '适老化智能居家监护设备在线巡检提示',
-    status: '已发送',
-    content: '平台已对辖区内跌倒雷达与SOS紧急呼叫器完成常规无线链路自检，设备运行状态良好，请安心使用。',
-    recipient: '所有用户',
-    sendMethod: '短信',
-  },
-  {
-    id: 'msg-05',
-    sendTime: '2026-09-17 15:45',
-    title: '协议修订通知',
-    status: '待发送',
-    content: '亲爱的用户，我们最近更新了隐私协议与长者健康数据委托管理规则，点击查看全部内容。',
-    recipient: '所有用户',
-    sendMethod: '系统消息',
-  },
-  {
-    id: 'msg-06',
-    sendTime: '2026-09-17 09:20',
-    title: '高血压长者降压药物规范服用温馨指引',
-    status: '已发送',
-    content: '近期气温波动较大，清晨血压易出现高峰。请遵医嘱按时服药，避免剧烈起卧，每日早晚定时打卡记录。',
-    recipient: '所有用户',
-    sendMethod: '系统消息',
-  },
-  {
-    id: 'msg-07',
-    sendTime: '2026-09-16 14:10',
-    title: '社区银发助餐配送中秋特色软糯营养餐食',
-    status: '已发送',
-    content: '中秋节营养助餐菜单已上线，低糖控脂适老菜品包含清蒸鲈鱼与杂粮米饭，支持子女代下单配餐。',
-    recipient: '所有用户',
-    sendMethod: '系统消息',
-  },
-  {
-    id: 'msg-08',
-    sendTime: '2026-09-15 16:30',
-    title: '跌倒高危预警长者防滑设施巡回检查通知',
-    status: '已发送',
-    content: '防跌倒评估得分低于70分的长者家庭，网格护理员将于本周内上门复查扶手稳固度并赠送防滑袜。',
-    recipient: '所有用户',
-    sendMethod: '会话消息',
-  },
-  {
-    id: 'msg-09',
-    sendTime: '2026-09-14 10:00',
-    title: '糖尿病足早期自查要点与皮肤护理科普',
-    status: '已发送',
-    content: '每日洗脚水温不宜超过37℃，洗后擦干脚趾缝，如出现麻木、发凉或皲裂请及时联系家庭医生。',
-    recipient: '所有用户',
-    sendMethod: '系统消息',
-  },
-  {
-    id: 'msg-10',
-    sendTime: '2026-09-12 11:25',
-    title: '九月中旬智能手环与血糖仪耗材申领提醒',
-    status: '已发送',
-    content: '慢病管理签约长者可凭敬老积分免费兑换血糖试纸与采血针50套，支持社区网点自提或顺丰包邮。',
-    recipient: '所有用户',
-    sendMethod: '短信',
-  },
-  {
-    id: 'msg-11',
-    sendTime: '2026-09-09 14:00',
-    title: '家庭医生签约服务第三季度履约报告出炉',
-    status: '已发送',
-    content: '您所在网格的家庭医生团队已完成季度健康档案归集，包含血常规、生化及心肺功能评估综述。',
-    recipient: '所有用户',
-    sendMethod: '系统消息',
-  },
-  {
-    id: 'msg-12',
-    sendTime: '2026-09-05 09:30',
-    title: '银发学堂秋季老年心理关怀交流会开课',
-    status: '已发送',
-    content: '本周三下午开展《老有所乐·笑看夕阳》心理沙龙与书画茶艺交流，欢迎社区长者携家属共同参与。',
-    recipient: '所有用户',
-    sendMethod: '系统消息',
-  },
-];
 
 interface MessageBroadcastProps {
   onNotice: (msg: string) => void;
@@ -145,6 +39,9 @@ export const MessageBroadcast: React.FC<MessageBroadcastProps> = ({ onNotice }) 
 
   // Filter state
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [methodFilter, setMethodFilter] = useState<string>('all');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
   const [keyword, setKeyword] = useState<string>('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -162,21 +59,20 @@ export const MessageBroadcast: React.FC<MessageBroadcastProps> = ({ onNotice }) 
   const [scheduledHour, setScheduledHour] = useState('12');
   const [scheduledMinute, setScheduledMinute] = useState('00');
   const [formContent, setFormContent] = useState('');
-  const [formMethod, setFormMethod] = useState<'系统消息' | '短信' | '会话消息'>('系统消息');
+  const [formMethod, setFormMethod] = useState<BroadcastSendMethod>('系统消息');
 
-  // Available product catalog for product link insertion
-  const sampleProducts = [
-    '日常清洁 2小时1人急速清洁全...',
-    '助医陪诊 半日门诊专人陪护...',
-    '适老化上门助浴与防跌评估...',
-    '家庭医生慢病季度管理卡...',
-  ];
+  // Available product catalog for product link insertion (数据层维护)
+  const sampleProducts = BROADCAST_SAMPLE_PRODUCTS;
 
   // Filtered & sorted messages (strictly descending by sendTime)
   const filteredMessages = useMemo(() => {
     return messages
       .filter((m) => {
         const matchesStatus = statusFilter === 'all' || m.status === statusFilter;
+        const matchesMethod = methodFilter === 'all' || m.sendMethod === methodFilter;
+        const sendDate = m.sendTime.slice(0, 10);
+        const matchesDate =
+          (!startDate || sendDate >= startDate) && (!endDate || sendDate <= endDate);
         const q = keyword.trim().toLowerCase();
         const matchesKeyword =
           !q ||
@@ -185,10 +81,14 @@ export const MessageBroadcast: React.FC<MessageBroadcastProps> = ({ onNotice }) 
           m.recipient.toLowerCase().includes(q) ||
           m.sendMethod.toLowerCase().includes(q);
 
-        return matchesStatus && matchesKeyword;
+        return matchesStatus && matchesMethod && matchesDate && matchesKeyword;
       })
       .sort((a, b) => new Date(b.sendTime).getTime() - new Date(a.sendTime).getTime());
-  }, [messages, statusFilter, keyword]);
+  }, [messages, statusFilter, methodFilter, startDate, endDate, keyword]);
+
+  // 汇总与日期边界全部由消息数据派生，增删改后随之联动
+  const summary = useMemo(() => summarizeBroadcastMessages(messages), [messages]);
+  const dateRange = useMemo(() => getBroadcastDateRange(messages), [messages]);
 
   const totalPages = Math.ceil(filteredMessages.length / pageSize) || 1;
   const paginatedMessages = useMemo(() => {
@@ -234,7 +134,7 @@ export const MessageBroadcast: React.FC<MessageBroadcastProps> = ({ onNotice }) 
   const handleOpenEdit = (msg: BroadcastMessage) => {
     setEditingMessage(msg);
     setFormName(msg.title);
-    setRecipientType(msg.recipient === '所有用户' ? 'all' : 'part');
+    setRecipientType(msg.recipient === BROADCAST_RECIPIENT_ALL ? 'all' : 'part');
     setInsertProduct(false);
     setSendTimeType('now');
     setFormContent(msg.content);
@@ -266,7 +166,7 @@ export const MessageBroadcast: React.FC<MessageBroadcastProps> = ({ onNotice }) 
                 ...item,
                 title: formName.trim(),
                 content: formContent.trim(),
-                recipient: recipientType === 'all' ? '所有用户' : '部分长者用户',
+                recipient: recipientType === 'all' ? BROADCAST_RECIPIENT_ALL : BROADCAST_RECIPIENT_PART,
                 sendMethod: formMethod,
                 sendTime: calculatedTime,
               }
@@ -281,7 +181,7 @@ export const MessageBroadcast: React.FC<MessageBroadcastProps> = ({ onNotice }) 
         title: formName.trim(),
         status: sendTimeType === 'now' ? '待发送' : '待发送',
         content: formContent.trim(),
-        recipient: recipientType === 'all' ? '所有用户' : '部分长者用户',
+        recipient: recipientType === 'all' ? BROADCAST_RECIPIENT_ALL : BROADCAST_RECIPIENT_PART,
         sendMethod: formMethod,
       };
       setMessages((prev) => [newMsg, ...prev]);
@@ -301,6 +201,9 @@ export const MessageBroadcast: React.FC<MessageBroadcastProps> = ({ onNotice }) 
 
   const handleResetFilters = () => {
     setStatusFilter('all');
+    setMethodFilter('all');
+    setStartDate('');
+    setEndDate('');
     setKeyword('');
     setCurrentPage(1);
     onNotice('已重置消息筛选条件');
@@ -481,7 +384,7 @@ export const MessageBroadcast: React.FC<MessageBroadcastProps> = ({ onNotice }) 
             <div className="flex items-center">
               <label className="w-24 text-gray-600">发送方式</label>
               <div className="flex items-center space-x-6">
-                {(['系统消息', '短信', '会话消息'] as const).map((method) => (
+                {BROADCAST_SEND_METHODS.map((method) => (
                   <label key={method} className="flex items-center space-x-2 cursor-pointer">
                     <input
                       type="radio"
@@ -545,19 +448,73 @@ export const MessageBroadcast: React.FC<MessageBroadcastProps> = ({ onNotice }) 
                 className="appearance-none bg-white border border-gray-200 rounded-md px-3 py-1.5 pr-8 text-xs text-gray-700 focus:outline-none focus:border-[#10b981]"
               >
                 <option value="all">请选择</option>
-                <option value="待发送">待发送</option>
-                <option value="已发送">已发送</option>
-                <option value="发送中">发送中</option>
+                {BROADCAST_STATUS_OPTIONS.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-2.5 pointer-events-none" />
             </div>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <span className="text-gray-500 whitespace-nowrap">发送方式</span>
+            <div className="relative">
+              <select
+                value={methodFilter}
+                onChange={(e) => {
+                  setMethodFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="appearance-none bg-white border border-gray-200 rounded-md px-3 py-1.5 pr-8 text-xs text-gray-700 focus:outline-none focus:border-[#10b981]"
+              >
+                <option value="all">请选择</option>
+                {BROADCAST_SEND_METHODS.map((method) => (
+                  <option key={method} value={method}>
+                    {method}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-2.5 pointer-events-none" />
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <span className="text-gray-500 whitespace-nowrap">发送日期</span>
+            <input
+              type="date"
+              value={startDate}
+              min={dateRange.minDate}
+              max={endDate || dateRange.maxDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="border border-gray-200 rounded-md px-2.5 py-1.5 text-xs text-gray-700 focus:outline-none focus:border-[#10b981]"
+            />
+            <span className="text-gray-400">至</span>
+            <input
+              type="date"
+              value={endDate}
+              min={startDate || dateRange.minDate}
+              max={dateRange.maxDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="border border-gray-200 rounded-md px-2.5 py-1.5 text-xs text-gray-700 focus:outline-none focus:border-[#10b981]"
+            />
           </div>
 
           <div className="flex items-center flex-1 max-w-sm">
             <input
               type="text"
               value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
+              onChange={(e) => {
+                setKeyword(e.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="请输入关键字"
               className="w-full border border-gray-200 rounded-md px-3 py-1.5 text-xs text-gray-700 focus:outline-none focus:border-[#10b981] placeholder:text-gray-400"
             />
@@ -584,6 +541,8 @@ export const MessageBroadcast: React.FC<MessageBroadcastProps> = ({ onNotice }) 
           </button>
         </div>
       </div>
+
+      <BroadcastSummaryStrip summary={summary} />
 
       {/* Table Card */}
       <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
