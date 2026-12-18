@@ -541,6 +541,9 @@ export interface ActivityFieldItem {
   status: '启用' | '禁用';
 }
 
+export type RecipeStatus = '已发布' | '草稿' | '已下架';
+export type DietTagStatus = '启用' | '禁用';
+
 export interface RecipeItem {
   id: string;
   title: string;
@@ -548,7 +551,7 @@ export interface RecipeItem {
   tags: string[];
   sharesCount: number;
   collectsCount: number;
-  status: '已发布' | '草稿' | '已下架';
+  status: RecipeStatus;
   updater: string;
   lastUpdateTime: string; // YYYY-MM-DD HH:mm:ss in 2026-09-01..2026-09-19
   coverImage?: string;
@@ -564,7 +567,7 @@ export interface DietTagItem {
   recipeCount: number;
   updater: string;
   lastUpdateTime: string; // YYYY-MM-DD HH:mm:ss in 2026-09-01..2026-09-19
-  status: '启用' | '禁用';
+  status: DietTagStatus;
 }
 
 export interface HealthNewsItem {

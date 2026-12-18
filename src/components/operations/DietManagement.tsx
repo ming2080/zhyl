@@ -15,166 +15,24 @@ import {
   Share2,
   Bookmark,
 } from 'lucide-react';
-import { SubPageId, RecipeItem, DietTagItem } from '../../types';
+import { SubPageId, RecipeItem, DietTagItem, RecipeStatus, DietTagStatus } from '../../types';
+import {
+  INITIAL_RECIPES,
+  INITIAL_TAGS,
+  RECIPE_STATUS_OPTIONS,
+  RECIPE_CATEGORY_OPTIONS,
+  DIET_TAG_STATUS_OPTIONS,
+  DEFAULT_RECIPE_COVER,
+  deriveRecipeSummary,
+  deriveDietTagSummary,
+} from '../../data/dietData';
+import { DietSummaryStrip } from './DietSummaryStrip';
 
 interface DietManagementProps {
   subPageId: SubPageId;
   onNotice: (msg: string) => void;
   onConfirmDelete: (title: string, message: string, onConfirm: () => void) => void;
 }
-
-const INITIAL_RECIPES: RecipeItem[] = [
-  {
-    id: 'REC_001',
-    title: '虾仁蒸蛋',
-    category: '午餐',
-    tags: ['低盐', '低糖'],
-    sharesCount: 100,
-    collectsCount: 35,
-    status: '已发布',
-    updater: '李明明',
-    lastUpdateTime: '2026-09-19 10:09:09',
-    coverImage: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=200&auto=format&fit=crop&q=80',
-    detailHtml: '<p>软嫩可口，高蛋白低胆固醇，适合中老年人日常食用。</p>',
-  },
-  {
-    id: 'REC_002',
-    title: '银耳莲子红枣羹',
-    category: '早餐',
-    tags: ['低糖', '易消化'],
-    sharesCount: 142,
-    collectsCount: 52,
-    status: '已发布',
-    updater: '张建国',
-    lastUpdateTime: '2026-09-18 15:30:00',
-    coverImage: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=200&auto=format&fit=crop&q=80',
-    detailHtml: '<p>滋阴润肺，小火慢炖出胶，软糯香甜。</p>',
-  },
-  {
-    id: 'REC_003',
-    title: '清蒸清江黄花鱼',
-    category: '晚餐',
-    tags: ['高蛋白', '低脂'],
-    sharesCount: 88,
-    collectsCount: 29,
-    status: '已发布',
-    updater: '李明明',
-    lastUpdateTime: '2026-09-17 09:12:34',
-    coverImage: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=200&auto=format&fit=crop&q=80',
-    detailHtml: '<p>肉质细腻，富含不饱和脂肪酸，助益心血管健康。</p>',
-  },
-  {
-    id: 'REC_004',
-    title: '山药铁棍排骨养生汤',
-    category: '午餐',
-    tags: ['易消化', '高钙'],
-    sharesCount: 215,
-    collectsCount: 81,
-    status: '已发布',
-    updater: '王芳',
-    lastUpdateTime: '2026-09-15 14:20:10',
-    coverImage: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=200&auto=format&fit=crop&q=80',
-    detailHtml: '<p>健脾养胃，文火炖煮2小时，汤浓肉烂。</p>',
-  },
-  {
-    id: 'REC_005',
-    title: '降压香芹炒香干',
-    category: '午餐',
-    tags: ['低盐', '降压'],
-    sharesCount: 67,
-    collectsCount: 19,
-    status: '已发布',
-    updater: '陈主任',
-    lastUpdateTime: '2026-09-12 11:05:22',
-    coverImage: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=200&auto=format&fit=crop&q=80',
-    detailHtml: '<p>富含膳食纤维与芹菜素，清爽利口。</p>',
-  },
-  {
-    id: 'REC_006',
-    title: '有机燕麦紫薯红豆粥',
-    category: '早餐',
-    tags: ['低糖', '高纤'],
-    sharesCount: 190,
-    collectsCount: 64,
-    status: '已发布',
-    updater: '李明明',
-    lastUpdateTime: '2026-09-08 16:00:00',
-    coverImage: 'https://images.unsplash.com/photo-1505253716362-afaea1d3d1af?w=200&auto=format&fit=crop&q=80',
-    detailHtml: '<p>粗细搭配，稳定血糖，促进肠道蠕动。</p>',
-  },
-  {
-    id: 'REC_007',
-    title: '枸杞当归蒸清远鸡腿',
-    category: '晚餐',
-    tags: ['高蛋白', '滋补'],
-    sharesCount: 112,
-    collectsCount: 40,
-    status: '草稿',
-    updater: '张建国',
-    lastUpdateTime: '2026-09-03 08:45:11',
-    coverImage: 'https://images.unsplash.com/photo-1588166524941-3bf61a9c41db?w=200&auto=format&fit=crop&q=80',
-    detailHtml: '<p>药食同源，补气养血，温和不燥。</p>',
-  },
-];
-
-const INITIAL_TAGS: DietTagItem[] = [
-  {
-    id: 'TAG_001',
-    name: '低糖',
-    recipeCount: 200,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-18 10:09:09',
-    status: '启用',
-  },
-  {
-    id: 'TAG_002',
-    name: '低盐',
-    recipeCount: 185,
-    updater: '王芳',
-    lastUpdateTime: '2026-09-17 14:20:00',
-    status: '启用',
-  },
-  {
-    id: 'TAG_003',
-    name: '高蛋白',
-    recipeCount: 142,
-    updater: '张建国',
-    lastUpdateTime: '2026-09-16 11:30:15',
-    status: '启用',
-  },
-  {
-    id: 'TAG_004',
-    name: '易消化',
-    recipeCount: 98,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-14 09:10:00',
-    status: '启用',
-  },
-  {
-    id: 'TAG_005',
-    name: '高钙',
-    recipeCount: 120,
-    updater: '陈主任',
-    lastUpdateTime: '2026-09-10 16:00:00',
-    status: '启用',
-  },
-  {
-    id: 'TAG_006',
-    name: '低脂',
-    recipeCount: 76,
-    updater: '王芳',
-    lastUpdateTime: '2026-09-06 15:12:00',
-    status: '启用',
-  },
-  {
-    id: 'TAG_007',
-    name: '降压膳食',
-    recipeCount: 64,
-    updater: '张建国',
-    lastUpdateTime: '2026-09-02 08:30:00',
-    status: '禁用',
-  },
-];
 
 export const DietManagement: React.FC<DietManagementProps> = ({
   subPageId,
@@ -190,6 +48,7 @@ export const DietManagement: React.FC<DietManagementProps> = ({
   const [categoryFilter, setCategoryFilter] = useState('全部');
   const [dateStart, setDateStart] = useState('');
   const [dateEnd, setDateEnd] = useState('');
+  const [tagStatusFilter, setTagStatusFilter] = useState<'全部' | DietTagStatus>('全部');
 
   // Modals
   const [recipeModal, setRecipeModal] = useState<{
@@ -203,7 +62,7 @@ export const DietManagement: React.FC<DietManagementProps> = ({
     category: '午餐',
     tags: ['低盐'],
     status: '已发布',
-    coverImage: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=200&auto=format&fit=crop&q=80',
+    coverImage: DEFAULT_RECIPE_COVER,
     detailHtml: '',
   });
 
@@ -227,35 +86,44 @@ export const DietManagement: React.FC<DietManagementProps> = ({
       const k = keyword.toLowerCase();
       list = list.filter((r) => r.title.toLowerCase().includes(k) || r.tags.some((t) => t.toLowerCase().includes(k)));
     }
+    // 更新时间区间真实过滤（按日期部分比较，含起止日）
+    if (dateStart) list = list.filter((r) => r.lastUpdateTime.slice(0, 10) >= dateStart);
+    if (dateEnd) list = list.filter((r) => r.lastUpdateTime.slice(0, 10) <= dateEnd);
     return list.sort((a, b) => b.lastUpdateTime.localeCompare(a.lastUpdateTime));
-  }, [recipes, statusFilter, categoryFilter, keyword]);
+  }, [recipes, statusFilter, categoryFilter, keyword, dateStart, dateEnd]);
+
+  const isDateRangeInvalid = Boolean(dateStart && dateEnd && dateStart > dateEnd);
+  const recipeSummary = useMemo(() => deriveRecipeSummary(recipes), [recipes]);
+  const tagSummary = useMemo(() => deriveDietTagSummary(tags), [tags]);
 
   // Filtered Tags
   const filteredTags = useMemo(() => {
     let list = [...tags];
+    if (tagStatusFilter !== '全部') list = list.filter((t) => t.status === tagStatusFilter);
     if (keyword) {
       const k = keyword.toLowerCase();
       list = list.filter((t) => t.name.toLowerCase().includes(k));
     }
     return list.sort((a, b) => b.lastUpdateTime.localeCompare(a.lastUpdateTime));
-  }, [tags, keyword]);
+  }, [tags, keyword, tagStatusFilter]);
 
   // Save recipe
   const handleSaveRecipe = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!recipeForm.title) {
+    const title = (recipeForm.title || '').trim();
+    if (!title) {
       onNotice('请输入菜谱标题');
       return;
     }
     if (recipeModal.isCreate) {
       const newItem: RecipeItem = {
         id: 'REC_' + Date.now(),
-        title: recipeForm.title || '',
+        title,
         category: recipeForm.category || '午餐',
         tags: recipeForm.tags || ['低盐'],
         sharesCount: 0,
         collectsCount: 0,
-        status: (recipeForm.status as any) || '已发布',
+        status: (recipeForm.status as RecipeStatus) || '已发布',
         updater: '管理员',
         lastUpdateTime: '2026-09-19 16:30:00',
         coverImage: recipeForm.coverImage,
@@ -267,7 +135,7 @@ export const DietManagement: React.FC<DietManagementProps> = ({
       setRecipes(
         recipes.map((r) =>
           r.id === recipeModal.item!.id
-            ? { ...r, ...recipeForm, lastUpdateTime: '2026-09-19 16:30:00' }
+            ? { ...r, ...recipeForm, title, lastUpdateTime: '2026-09-19 16:30:00' }
             : r
         )
       );
@@ -286,7 +154,7 @@ export const DietManagement: React.FC<DietManagementProps> = ({
         category: '午餐',
         tags: ['低盐', '低糖'],
         status: '已发布',
-        coverImage: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=200&auto=format&fit=crop&q=80',
+        coverImage: DEFAULT_RECIPE_COVER,
         detailHtml: '',
       });
       setRecipeModal({ isOpen: true, item: null, isCreate: true });
@@ -302,14 +170,19 @@ export const DietManagement: React.FC<DietManagementProps> = ({
 
   const handleSaveTag = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tagForm.name) {
+    const name = tagForm.name.trim();
+    if (!name) {
       onNotice('请输入标签名称');
+      return;
+    }
+    if (tags.some((t) => t.name === name && t.id !== tagModal.item?.id)) {
+      onNotice('已存在同名膳食标签');
       return;
     }
     if (tagModal.isCreate) {
       const newT: DietTagItem = {
         id: 'TAG_' + Date.now(),
-        name: tagForm.name,
+        name,
         recipeCount: 0,
         updater: '管理员',
         lastUpdateTime: '2026-09-19 16:00:00',
@@ -321,7 +194,7 @@ export const DietManagement: React.FC<DietManagementProps> = ({
       setTags(
         tags.map((t) =>
           t.id === tagModal.item!.id
-            ? { ...t, name: tagForm.name, status: tagForm.status, lastUpdateTime: '2026-09-19 16:00:00' }
+            ? { ...t, name, status: tagForm.status, lastUpdateTime: '2026-09-19 16:00:00' }
             : t
         )
       );
@@ -354,6 +227,7 @@ export const DietManagement: React.FC<DietManagementProps> = ({
   if (subPageId === 'ops_diet_recipes') {
     return (
       <div className="p-6 max-w-[1600px] mx-auto text-xs space-y-6">
+        <DietSummaryStrip variant="recipes" summary={recipeSummary} />
         {/* Search & Filter bar */}
         <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-4">
           {renderHeaderTitle('食谱管理')}
@@ -366,9 +240,9 @@ export const DietManagement: React.FC<DietManagementProps> = ({
                 className="border border-gray-200 rounded-md px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:border-[#10b981]"
               >
                 <option value="全部">全部状态</option>
-                <option value="已发布">已发布</option>
-                <option value="草稿">草稿</option>
-                <option value="已下架">已下架</option>
+                {RECIPE_STATUS_OPTIONS.map((st) => (
+                  <option key={st} value={st}>{st}</option>
+                ))}
               </select>
             </div>
 
@@ -380,11 +254,9 @@ export const DietManagement: React.FC<DietManagementProps> = ({
                 className="border border-gray-200 rounded-md px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:border-[#10b981]"
               >
                 <option value="全部">全部分类</option>
-                <option value="早餐">早餐</option>
-                <option value="午餐">午餐</option>
-                <option value="晚餐">晚餐</option>
-                <option value="降压餐">降压餐</option>
-                <option value="减脂餐">减脂餐</option>
+                {RECIPE_CATEGORY_OPTIONS.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
               </select>
             </div>
 
@@ -407,6 +279,8 @@ export const DietManagement: React.FC<DietManagementProps> = ({
                 <Calendar className="w-3.5 h-3.5 text-gray-400" />
               </div>
             </div>
+
+            {isDateRangeInvalid && <span className="text-red-500">起始日期不能晚于结束日期</span>}
 
             <div className="flex items-center space-x-2 min-w-[240px]">
               <input
@@ -476,6 +350,9 @@ export const DietManagement: React.FC<DietManagementProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
+                {filteredRecipes.length === 0 && (
+                  <tr><td colSpan={9} className="py-8 text-center text-gray-400">暂无符合条件的食谱</td></tr>
+                )}
                 {filteredRecipes.map((item) => (
                   <tr key={item.id} className="hover:bg-gray-50/60 transition-colors">
                     <td className="py-3.5 px-4">
@@ -568,11 +445,9 @@ export const DietManagement: React.FC<DietManagementProps> = ({
                       onChange={(e) => setRecipeForm({ ...recipeForm, category: e.target.value })}
                       className="w-full px-3 py-1.5 border border-gray-200 rounded-md bg-white focus:outline-none focus:border-[#10b981]"
                     >
-                      <option value="早餐">早餐</option>
-                      <option value="午餐">午餐</option>
-                      <option value="晚餐">晚餐</option>
-                      <option value="降压餐">降压餐</option>
-                      <option value="减脂餐">减脂餐</option>
+                      {RECIPE_CATEGORY_OPTIONS.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
                     </select>
                   </div>
 
@@ -580,12 +455,12 @@ export const DietManagement: React.FC<DietManagementProps> = ({
                     <label className="text-gray-600 font-medium">状态</label>
                     <select
                       value={recipeForm.status || '已发布'}
-                      onChange={(e) => setRecipeForm({ ...recipeForm, status: e.target.value as any })}
+                      onChange={(e) => setRecipeForm({ ...recipeForm, status: e.target.value as RecipeStatus })}
                       className="w-full px-3 py-1.5 border border-gray-200 rounded-md bg-white focus:outline-none focus:border-[#10b981]"
                     >
-                      <option value="已发布">已发布</option>
-                      <option value="草稿">草稿</option>
-                      <option value="已下架">已下架</option>
+                      {RECIPE_STATUS_OPTIONS.map((st) => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -637,9 +512,24 @@ export const DietManagement: React.FC<DietManagementProps> = ({
   // 2. DIET TAGS PAGE
   return (
     <div className="p-6 max-w-[1600px] mx-auto text-xs space-y-6">
+      <DietSummaryStrip variant="tags" summary={tagSummary} />
       <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-4">
         {renderHeaderTitle('膳食标签管理')}
-        <div className="flex items-center space-x-3 max-w-md">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center space-x-2">
+            <span className="text-gray-500 font-medium">状态</span>
+            <select
+              value={tagStatusFilter}
+              onChange={(e) => setTagStatusFilter(e.target.value as '全部' | DietTagStatus)}
+              className="border border-gray-200 rounded-md px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:border-[#10b981]"
+            >
+              <option value="全部">全部状态</option>
+              {DIET_TAG_STATUS_OPTIONS.map((st) => (
+                <option key={st} value={st}>{st}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center space-x-3 flex-1 max-w-md">
           <input
             type="text"
             value={keyword}
@@ -654,11 +544,12 @@ export const DietManagement: React.FC<DietManagementProps> = ({
             <Search className="w-4 h-4" />
           </button>
           <button
-            onClick={() => { setKeyword(''); onNotice('重置搜索'); }}
+            onClick={() => { setKeyword(''); setTagStatusFilter('全部'); onNotice('重置搜索'); }}
             className="p-2 border border-gray-200 hover:bg-gray-50 text-gray-500 rounded-md transition-colors shrink-0"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
+          </div>
         </div>
       </div>
 
@@ -689,6 +580,9 @@ export const DietManagement: React.FC<DietManagementProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
+              {filteredTags.length === 0 && (
+                <tr><td colSpan={6} className="py-8 text-center text-gray-400">暂无符合条件的膳食标签</td></tr>
+              )}
               {filteredTags.map((item) => (
                 <tr key={item.id} className="hover:bg-gray-50/60 transition-colors">
                   <td className="py-3.5 px-4 font-medium text-gray-800">{item.name}</td>
