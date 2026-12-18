@@ -229,11 +229,14 @@ export interface StaffStatusSummary {
 }
 
 // Service order interface
+export type CareOrderCategory = '康复理疗' | '家政护理' | '上门体检' | '应急关怀';
+export type CareOrderStatus = '已完成' | '服务中' | '待响应';
+
 export interface CareOrder {
   id: string;
   orderNo: string;
   serviceName: string;
-  category: '康复理疗' | '家政护理' | '上门体检' | '应急关怀';
+  category: CareOrderCategory;
   elderlyName: string;
   elderlyAge: number;
   staffName: string;
@@ -241,7 +244,7 @@ export interface CareOrder {
   price: number;
   subsidyAmount: number;
   orderTime: string; // 2026-09-18 15:30 down to 2026-09-01
-  status: '已完成' | '服务中' | '待响应';
+  status: CareOrderStatus;
   rating?: number;
   feedback?: string;
 }

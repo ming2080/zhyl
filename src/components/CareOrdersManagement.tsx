@@ -1,18 +1,15 @@
 import React, { useState, useMemo } from 'react';
-import {
-  HeartHandshake,
-  Search,
-  ArrowUpDown,
-  Filter,
-  CheckCircle2,
-  Clock,
-  User,
-  Star,
-  X,
-  FileText,
-} from 'lucide-react';
+import { Search, ArrowUpDown, RotateCcw, Star, X } from 'lucide-react';
 import { CareOrder } from '../types';
 import { MOCK_CARE_ORDERS } from '../data/extendedData';
+import {
+  CARE_ORDER_CATEGORIES,
+  CARE_ORDER_STATUSES,
+  NEXT_CARE_ORDER_STATUS,
+  careOrderDateBounds,
+  summarizeCareOrders,
+} from '../data/careOrderData';
+import { CareOrderSummaryStrip } from './CareOrderSummaryStrip';
 
 interface CareOrdersManagementProps {
   onNotice: (msg: string) => void;
@@ -27,7 +24,11 @@ export const CareOrdersManagement: React.FC<CareOrdersManagementProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [activeOrder, setActiveOrder] = useState<CareOrder | null>(null);
+
+  const dateBounds = useMemo(() => careOrderDateBounds(orders), [orders]);
 
   const filteredOrders = useMemo(() => {
     return orders
@@ -42,28 +43,33 @@ export const CareOrdersManagement: React.FC<CareOrdersManagementProps> = ({
           ord.elderlyName.toLowerCase().includes(q) ||
           ord.staffName.toLowerCase().includes(q) ||
           ord.address.toLowerCase().includes(q);
+        const orderDate = ord.orderTime.slice(0, 10);
+        const matchesDate =
+          (!startDate || orderDate >= startDate) && (!endDate || orderDate <= endDate);
 
-        return matchesCategory && matchesStatus && matchesSearch;
+        return matchesCategory && matchesStatus && matchesSearch && matchesDate;
       })
       .sort((a, b) => new Date(b.orderTime).getTime() - new Date(a.orderTime).getTime());
-  }, [orders, searchQuery, selectedCategory, selectedStatus]);
+  }, [orders, searchQuery, selectedCategory, selectedStatus, startDate, endDate]);
+
+  const summary = useMemo(() => summarizeCareOrders(filteredOrders), [filteredOrders]);
 
   const handleStatusChange = (ord: CareOrder) => {
-    const nextStatus =
-      ord.status === '待响应'
-        ? '服务中'
-        : ord.status === '服务中'
-        ? '已完成'
-        : '待响应';
-
-    const updated = orders.map((o) =>
-      o.id === ord.id ? { ...o, status: nextStatus as '已完成' | '服务中' | '待响应' } : o
-    );
-    setOrders(updated);
+    const nextStatus = NEXT_CARE_ORDER_STATUS[ord.status];
+    setOrders(orders.map((o) => (o.id === ord.id ? { ...o, status: nextStatus } : o)));
     if (activeOrder && activeOrder.id === ord.id) {
-      setActiveOrder({ ...activeOrder, status: nextStatus as any });
+      setActiveOrder({ ...activeOrder, status: nextStatus });
     }
     onNotice(`工单【${ord.orderNo}】状态已变更为: ${nextStatus}`);
+  };
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('all');
+    setSelectedStatus('all');
+    setStartDate('');
+    setEndDate('');
+    onNotice('已重置关怀工单检索条件');
   };
 
   return (
@@ -84,9 +90,13 @@ export const CareOrdersManagement: React.FC<CareOrdersManagementProps> = ({
           <div className="flex items-center space-x-3">
             <div className="hidden md:flex items-center space-x-1.5 text-xs text-emerald-700 bg-emerald-50/80 px-2.5 py-1 rounded-md border border-emerald-200">
               <ArrowUpDown className="w-3 h-3" />
-              <span>按服务派单时间降序 (2026-09-18 至 2026-09-01)</span>
+              <span>按服务派单时间降序{dateBounds ? ` (${dateBounds.latest} 至 ${dateBounds.earliest})` : ''}</span>
             </div>
           </div>
+        </div>
+
+        <div className="pt-5">
+          <CareOrderSummaryStrip summary={summary} />
         </div>
 
         {/* Filter Row */}
@@ -99,10 +109,11 @@ export const CareOrdersManagement: React.FC<CareOrdersManagementProps> = ({
               className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-gray-700 focus:outline-none focus:border-[#10b981]"
             >
               <option value="all">全部类别</option>
-              <option value="康复理疗">康复理疗</option>
-              <option value="家政护理">家政护理</option>
-              <option value="上门体检">上门体检</option>
-              <option value="应急关怀">应急关怀</option>
+              {CARE_ORDER_CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -114,10 +125,40 @@ export const CareOrdersManagement: React.FC<CareOrdersManagementProps> = ({
               className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-gray-700 focus:outline-none focus:border-[#10b981]"
             >
               <option value="all">全部状态</option>
-              <option value="已完成">已完成</option>
-              <option value="服务中">服务中</option>
-              <option value="待响应">待响应</option>
+              {CARE_ORDER_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
             </select>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <span className="text-gray-500 font-medium">派单日期</span>
+            <input
+              type="date"
+              min={dateBounds?.earliest}
+              max={dateBounds?.latest}
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-gray-700 focus:outline-none focus:border-[#10b981]"
+            />
+            <span className="text-gray-400">~</span>
+            <input
+              type="date"
+              min={dateBounds?.earliest}
+              max={dateBounds?.latest}
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-gray-700 focus:outline-none focus:border-[#10b981]"
+            />
+            <button
+              onClick={handleResetFilters}
+              className="p-1.5 border border-gray-200 hover:bg-gray-50 text-gray-500 rounded-lg transition-colors"
+              title="重置筛选"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
           </div>
 
           <div className="flex-1 min-w-[220px] flex justify-end">
@@ -164,10 +205,15 @@ export const CareOrdersManagement: React.FC<CareOrdersManagementProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {filteredOrders.map((ord) => {
-                const isYesterday = ord.orderTime.startsWith('2026-09-18');
-
-                return (
+              {filteredOrders.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-12 text-center text-gray-400">
+                    暂无符合条件的关怀工单
+                  </td>
+                </tr>
+              ) : (
+                filteredOrders.map((ord) => {
+                  return (
                   <tr key={ord.id} className="hover:bg-gray-50/70 transition-colors">
                     <td className="py-3 px-3.5 font-mono text-gray-500 text-[11px]">
                       {ord.orderNo}
@@ -243,9 +289,10 @@ export const CareOrdersManagement: React.FC<CareOrdersManagementProps> = ({
                         流转
                       </button>
                     </td>
-                  </tr>
-                );
-              })}
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -307,7 +354,7 @@ export const CareOrdersManagement: React.FC<CareOrdersManagementProps> = ({
                 <div className="p-3 bg-emerald-50/50 rounded-xl border border-emerald-100">
                   <div className="flex items-center space-x-1 text-emerald-800 font-semibold mb-1">
                     <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                    <span>长者及家属满意度评价 (5星好评)</span>
+                    <span>长者及家属满意度评价 ({activeOrder.rating ?? 5}星好评)</span>
                   </div>
                   <div className="text-gray-600">{activeOrder.feedback}</div>
                 </div>
@@ -319,7 +366,7 @@ export const CareOrdersManagement: React.FC<CareOrdersManagementProps> = ({
                 onClick={() => handleStatusChange(activeOrder)}
                 className="px-3.5 py-1.5 bg-[#10b981] hover:bg-[#059669] text-white rounded-lg font-medium transition-colors"
               >
-                流转工单状态至: {activeOrder.status === '待响应' ? '服务中' : activeOrder.status === '服务中' ? '已完成' : '待响应'}
+                流转工单状态至: {NEXT_CARE_ORDER_STATUS[activeOrder.status]}
               </button>
               <button
                 onClick={() => setActiveOrder(null)}

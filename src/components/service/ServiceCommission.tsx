@@ -1,6 +1,14 @@
 import React, { useState, useMemo } from 'react';
-import { Search, RotateCcw, Calendar, CheckCircle2, DollarSign, X } from 'lucide-react';
+import { Search, RotateCcw, X } from 'lucide-react';
 import { ServiceCommissionItem, INITIAL_SERVICE_COMMISSIONS } from '../../data/serviceData';
+import {
+  COMMISSION_SERVICE_TYPES,
+  SETTLEMENT_STATUSES,
+  commissionDateBounds,
+  matchesCommissionServiceType,
+  summarizeCommissions,
+} from '../../data/serviceCommissionData';
+import { ServiceCommissionSummaryStrip } from './ServiceCommissionSummaryStrip';
 
 interface ServiceCommissionProps {
   onNotice: (msg: string) => void;
@@ -26,9 +34,10 @@ export const ServiceCommission: React.FC<ServiceCommissionProps> = ({ onNotice }
     return commissions
       .filter((item) => {
         if (statusFilter && item.settlementStatus !== statusFilter) return false;
-        if (serviceTypeFilter && !item.title.includes(serviceTypeFilter) && !item.serviceItem.includes(serviceTypeFilter)) return false;
+        if (serviceTypeFilter && !matchesCommissionServiceType(item, serviceTypeFilter)) return false;
         if (applyStartDate && item.applyTime.slice(0, 10) < applyStartDate) return false;
         if (applyEndDate && item.applyTime.slice(0, 10) > applyEndDate) return false;
+        if ((settleStartDate || settleEndDate) && !item.settledTime) return false;
         if (settleStartDate && item.settledTime && item.settledTime.slice(0, 10) < settleStartDate) return false;
         if (settleEndDate && item.settledTime && item.settledTime.slice(0, 10) > settleEndDate) return false;
         if (keyword) {
@@ -44,6 +53,17 @@ export const ServiceCommission: React.FC<ServiceCommissionProps> = ({ onNotice }
       })
       .sort((a, b) => new Date(b.applyTime).getTime() - new Date(a.applyTime).getTime());
   }, [commissions, statusFilter, serviceTypeFilter, applyStartDate, applyEndDate, settleStartDate, settleEndDate, keyword]);
+
+  const dateBounds = useMemo(() => commissionDateBounds(commissions), [commissions]);
+  // 勾选只统计当前筛选结果内的条目，筛选变化后不把已隐藏条目算进批量结算
+  const selectedInFilter = useMemo(
+    () => filteredCommissions.filter((item) => selectedIds.includes(item.id)),
+    [filteredCommissions, selectedIds],
+  );
+  const summary = useMemo(
+    () => summarizeCommissions(filteredCommissions, selectedInFilter.map((item) => item.id)),
+    [filteredCommissions, selectedInFilter],
+  );
 
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.checked) {
@@ -109,9 +129,11 @@ export const ServiceCommission: React.FC<ServiceCommissionProps> = ({ onNotice }
               className="flex-1 px-3 py-1.5 border border-gray-200 rounded-md text-gray-700 bg-white focus:outline-none focus:border-[#10b981]"
             >
               <option value="">请选择</option>
-              <option value="结算中">结算中</option>
-              <option value="已结算">已结算</option>
-              <option value="待结算">待结算</option>
+              {SETTLEMENT_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -124,9 +146,11 @@ export const ServiceCommission: React.FC<ServiceCommissionProps> = ({ onNotice }
               className="flex-1 px-3 py-1.5 border border-gray-200 rounded-md text-gray-700 bg-white focus:outline-none focus:border-[#10b981]"
             >
               <option value="">请选择</option>
-              <option value="家政护理">家政护理</option>
-              <option value="康复理疗">康复理疗</option>
-              <option value="上门体检">上门体检</option>
+              {COMMISSION_SERVICE_TYPES.map((type) => (
+                <option key={type.label} value={type.label}>
+                  {type.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -136,8 +160,8 @@ export const ServiceCommission: React.FC<ServiceCommissionProps> = ({ onNotice }
             <div className="flex items-center space-x-2 flex-1">
               <input
                 type="date"
-                min="2026-09-01"
-                max="2026-09-19"
+                min={dateBounds?.earliest}
+                max={dateBounds?.latest}
                 value={applyStartDate}
                 onChange={(e) => setApplyStartDate(e.target.value)}
                 className="flex-1 px-2.5 py-1.5 border border-gray-200 rounded-md text-gray-700 text-xs focus:outline-none focus:border-[#10b981]"
@@ -145,8 +169,8 @@ export const ServiceCommission: React.FC<ServiceCommissionProps> = ({ onNotice }
               <span className="text-gray-400">~</span>
               <input
                 type="date"
-                min="2026-09-01"
-                max="2026-09-19"
+                min={dateBounds?.earliest}
+                max={dateBounds?.latest}
                 value={applyEndDate}
                 onChange={(e) => setApplyEndDate(e.target.value)}
                 className="flex-1 px-2.5 py-1.5 border border-gray-200 rounded-md text-gray-700 text-xs focus:outline-none focus:border-[#10b981]"
@@ -163,8 +187,8 @@ export const ServiceCommission: React.FC<ServiceCommissionProps> = ({ onNotice }
             <div className="flex items-center space-x-2 flex-1">
               <input
                 type="date"
-                min="2026-09-01"
-                max="2026-09-19"
+                min={dateBounds?.earliest}
+                max={dateBounds?.latest}
                 value={settleStartDate}
                 onChange={(e) => setSettleStartDate(e.target.value)}
                 className="flex-1 px-2.5 py-1.5 border border-gray-200 rounded-md text-gray-700 text-xs focus:outline-none focus:border-[#10b981]"
@@ -172,8 +196,8 @@ export const ServiceCommission: React.FC<ServiceCommissionProps> = ({ onNotice }
               <span className="text-gray-400">~</span>
               <input
                 type="date"
-                min="2026-09-01"
-                max="2026-09-19"
+                min={dateBounds?.earliest}
+                max={dateBounds?.latest}
                 value={settleEndDate}
                 onChange={(e) => setSettleEndDate(e.target.value)}
                 className="flex-1 px-2.5 py-1.5 border border-gray-200 rounded-md text-gray-700 text-xs focus:outline-none focus:border-[#10b981]"
@@ -208,16 +232,20 @@ export const ServiceCommission: React.FC<ServiceCommissionProps> = ({ onNotice }
         </div>
       </div>
 
+      <ServiceCommissionSummaryStrip summary={summary} selectedCount={selectedInFilter.length} />
+
       {/* Main Table Card (Screenshot 5) */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] overflow-hidden">
         {/* Top Action */}
         <div className="p-4 flex items-center justify-end space-x-3 border-b border-gray-100">
           <button
             onClick={() => {
-              if (selectedIds.length === 0) {
+              if (selectedInFilter.length === 0) {
                 onNotice('请先勾选需要批量打款结算的佣金条目');
               } else {
-                onNotice(`已批量发起 ${selectedIds.length} 笔佣金结算代付流程`);
+                onNotice(
+                  `已批量发起 ${selectedInFilter.length} 笔佣金结算代付流程，合计 ¥${summary.selectedCommissionAmount.toFixed(2)}`,
+                );
               }
             }}
             className="px-4 py-1.5 border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-md font-medium transition-colors"
@@ -235,7 +263,8 @@ export const ServiceCommission: React.FC<ServiceCommissionProps> = ({ onNotice }
                   <input
                     type="checkbox"
                     checked={
-                      selectedIds.length > 0 && selectedIds.length === filteredCommissions.length
+                      filteredCommissions.length > 0 &&
+                      selectedInFilter.length === filteredCommissions.length
                     }
                     onChange={handleSelectAll}
                     className="rounded text-[#10b981] accent-[#10b981]"
