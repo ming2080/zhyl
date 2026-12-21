@@ -588,13 +588,16 @@ export interface HealthNewsItem {
   publishType?: '立即发布' | '定时发布';
 }
 
+export type DiseaseStatus = '已发布' | '草稿';
+export type DiseaseCategoryStatus = '启用' | '禁用';
+
 export interface DiseaseItem {
   id: string;
   name: string;
   category: string;
   sharesCount: number;
   collectsCount: number;
-  status: '已发布' | '草稿';
+  status: DiseaseStatus;
   updater: string;
   lastUpdateTime: string; // YYYY-MM-DD HH:mm:ss in 2026-09-01..2026-09-19
   intro?: string;
@@ -610,7 +613,7 @@ export interface DiseaseCategoryItem {
   diseaseCount: number;
   updater: string;
   lastUpdateTime: string; // YYYY-MM-DD HH:mm:ss in 2026-09-01..2026-09-19
-  status: '启用' | '禁用';
+  status: DiseaseCategoryStatus;
 }
 
 export interface InstitutionItem {

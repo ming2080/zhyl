@@ -1,6 +1,18 @@
 import React, { useState, useMemo } from 'react';
-import { Search, RotateCcw, Plus, X, Calendar } from 'lucide-react';
-import { SubPageId, DiseaseItem, DiseaseCategoryItem } from '../../types';
+import { Search, RotateCcw, Plus, X } from 'lucide-react';
+import { SubPageId, DiseaseItem, DiseaseCategoryItem, DiseaseCategoryStatus } from '../../types';
+import {
+  DEFAULT_DISEASE_CATEGORY,
+  DISEASE_CATEGORY_STATUS_OPTIONS,
+  INITIAL_DISEASES,
+  INITIAL_DISEASE_CATEGORIES,
+  deriveDiseaseCategoryOptions,
+  deriveDiseaseCategorySummary,
+  deriveDiseaseSummary,
+  isDiseaseInDateRange,
+} from '../../data/diseaseData';
+import { DiseaseFilterBar } from './DiseaseFilterBar';
+import { DiseaseSummaryStrip } from './DiseaseSummaryStrip';
 
 interface DiseaseManagementProps {
   subPageId: SubPageId;
@@ -8,175 +20,13 @@ interface DiseaseManagementProps {
   onConfirmDelete: (title: string, message: string, onConfirm: () => void) => void;
 }
 
-const INITIAL_DISEASES: DiseaseItem[] = [
-  {
-    id: 'DIS_001',
-    name: '胃溃疡',
-    category: '消化内科',
-    sharesCount: 100,
-    collectsCount: 35,
-    status: '已发布',
-    updater: '李明明',
-    lastUpdateTime: '2026-09-17 10:09:09',
-    intro: '胃粘膜被胃酸和胃蛋白酶消化形成的炎性缺损。',
-    symptoms: '胃痛、腹胀、反酸、嗳气、食欲减退。',
-    complications: '胃出血、胃穿孔、幽门梗阻。',
-    treatments: '抑酸剂、胃粘膜保护剂、幽门螺杆菌根除治疗。',
-  },
-  {
-    id: 'DIS_002',
-    name: '原发性高血压',
-    category: '心血管内科',
-    sharesCount: 240,
-    collectsCount: 82,
-    status: '已发布',
-    updater: '陈医生',
-    lastUpdateTime: '2026-09-16 15:20:00',
-    intro: '以体循环动脉血压增高为主要特征的常见慢性病。',
-    symptoms: '头晕、头痛、心悸、耳鸣、后颈部不适。',
-    complications: '脑卒中、冠心病、肾功能衰竭。',
-    treatments: '低盐饮食、规律运动、长效降压药长期规范服用。',
-  },
-  {
-    id: 'DIS_003',
-    name: '原发性骨质疏松症',
-    category: '骨科',
-    sharesCount: 180,
-    collectsCount: 56,
-    status: '已发布',
-    updater: '李明明',
-    lastUpdateTime: '2026-09-14 11:10:00',
-    intro: '骨量减少、骨微结构破坏，导致骨脆性增加易发生骨折。',
-    symptoms: '腰背疼痛、身高缩短、驼背、轻微碰撞易发生骨折。',
-    complications: '髋部骨折、脊柱压缩性骨折。',
-    treatments: '补充钙剂与维生素D、抗骨吸收药物治疗。',
-  },
-  {
-    id: 'DIS_004',
-    name: '2型糖尿病',
-    category: '普通内科',
-    sharesCount: 310,
-    collectsCount: 120,
-    status: '已发布',
-    updater: '张主任',
-    lastUpdateTime: '2026-09-11 09:30:00',
-    intro: '胰岛素抵抗和胰岛素分泌相对不足引起的代谢性疾病。',
-    symptoms: '多饮、多食、多尿、体重减轻、疲乏无力。',
-    complications: '糖尿病视网膜病变、糖尿病足、肾病。',
-    treatments: '饮食控制、适量运动、口服降糖药或胰岛素注射。',
-  },
-  {
-    id: 'DIS_005',
-    name: '脑卒中（中风恢复期）',
-    category: '神经内科',
-    sharesCount: 130,
-    collectsCount: 45,
-    status: '已发布',
-    updater: '李明明',
-    lastUpdateTime: '2026-09-07 14:00:00',
-    intro: '急性脑血液循环障碍导致的局部脑功能缺陷。',
-    symptoms: '肢体偏瘫、口眼歪斜、言语不清、吞咽困难。',
-    complications: '肺部感染、下肢静脉血栓、关节挛缩。',
-    treatments: '早期康复训练、二级预防用药、心理疏导。',
-  },
-  {
-    id: 'DIS_006',
-    name: '慢性阻塞性肺疾病（慢阻肺）',
-    category: '普通内科',
-    sharesCount: 95,
-    collectsCount: 28,
-    status: '草稿',
-    updater: '王医师',
-    lastUpdateTime: '2026-09-03 16:15:00',
-    intro: '一种具有气流受限特征的可以预防和治疗的疾病。',
-    symptoms: '慢性咳嗽、咳痰、气短或呼吸困难。',
-    complications: '慢性肺源性心脏病、呼吸衰竭。',
-    treatments: '戒烟、吸入支气管舒张剂、呼吸功能锻炼。',
-  },
-];
-
-const INITIAL_CATS: DiseaseCategoryItem[] = [
-  {
-    id: 'DCAT_008',
-    sortOrder: 8,
-    name: '儿科',
-    diseaseCount: 100,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-18 10:09:09',
-    status: '启用',
-  },
-  {
-    id: 'DCAT_007',
-    sortOrder: 7,
-    name: '妇产科',
-    diseaseCount: 100,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-17 16:20:00',
-    status: '启用',
-  },
-  {
-    id: 'DCAT_006',
-    sortOrder: 6,
-    name: '普通内科',
-    diseaseCount: 100,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-15 14:00:00',
-    status: '启用',
-  },
-  {
-    id: 'DCAT_005',
-    sortOrder: 5,
-    name: '皮肤科',
-    diseaseCount: 100,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-12 11:30:00',
-    status: '启用',
-  },
-  {
-    id: 'DCAT_004',
-    sortOrder: 4,
-    name: '消化内科',
-    diseaseCount: 100,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-09 09:15:00',
-    status: '启用',
-  },
-  {
-    id: 'DCAT_003',
-    sortOrder: 3,
-    name: '神经内科',
-    diseaseCount: 100,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-06 15:40:00',
-    status: '启用',
-  },
-  {
-    id: 'DCAT_002',
-    sortOrder: 2,
-    name: '骨科',
-    diseaseCount: 100,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-04 10:00:00',
-    status: '启用',
-  },
-  {
-    id: 'DCAT_001',
-    sortOrder: 1,
-    name: '心血管内科',
-    diseaseCount: 100,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-02 13:20:00',
-    status: '启用',
-  },
-];
-
 export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
   subPageId,
   onNotice,
   onConfirmDelete,
 }) => {
   const [diseases, setDiseases] = useState<DiseaseItem[]>(INITIAL_DISEASES);
-  const [categories, setCategories] = useState<DiseaseCategoryItem[]>(INITIAL_CATS);
+  const [categories, setCategories] = useState<DiseaseCategoryItem[]>(INITIAL_DISEASE_CATEGORIES);
 
   // Filters
   const [keyword, setKeyword] = useState('');
@@ -184,6 +34,7 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
   const [categoryFilter, setCategoryFilter] = useState('全部');
   const [dateStart, setDateStart] = useState('');
   const [dateEnd, setDateEnd] = useState('');
+  const [catStatusFilter, setCatStatusFilter] = useState('全部');
 
   // Modals
   const [diseaseModal, setDiseaseModal] = useState<{
@@ -194,7 +45,7 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
 
   const [diseaseForm, setDiseaseForm] = useState<Partial<DiseaseItem>>({
     name: '',
-    category: '消化内科',
+    category: DEFAULT_DISEASE_CATEGORY,
     status: '已发布',
     intro: '',
     symptoms: '',
@@ -208,7 +59,7 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
     isCreate: boolean;
   }>({ isOpen: false, item: null, isCreate: false });
 
-  const [catForm, setCatForm] = useState<{ name: string; sortOrder: number; status: '启用' | '禁用' }>({
+  const [catForm, setCatForm] = useState<{ name: string; sortOrder: number; status: DiseaseCategoryStatus }>({
     name: '',
     sortOrder: 1,
     status: '启用',
@@ -218,21 +69,35 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
     let list = [...diseases];
     if (statusFilter !== '全部') list = list.filter((d) => d.status === statusFilter);
     if (categoryFilter !== '全部') list = list.filter((d) => d.category === categoryFilter);
+    if (dateStart || dateEnd) list = list.filter((d) => isDiseaseInDateRange(d.lastUpdateTime, dateStart, dateEnd));
     if (keyword) {
-      const k = keyword.toLowerCase();
-      list = list.filter((d) => d.name.toLowerCase().includes(k) || (d.intro && d.intro.toLowerCase().includes(k)));
+      const k = keyword.trim().toLowerCase();
+      list = list.filter((d) =>
+        [d.name, d.category, d.intro, d.symptoms].some((field) => field && field.toLowerCase().includes(k))
+      );
     }
     return list.sort((a, b) => b.lastUpdateTime.localeCompare(a.lastUpdateTime));
-  }, [diseases, statusFilter, categoryFilter, keyword]);
+  }, [diseases, statusFilter, categoryFilter, keyword, dateStart, dateEnd]);
 
   const filteredCats = useMemo(() => {
     let list = [...categories];
+    if (catStatusFilter !== '全部') list = list.filter((c) => c.status === catStatusFilter);
     if (keyword) {
       const k = keyword.toLowerCase();
       list = list.filter((c) => c.name.toLowerCase().includes(k));
     }
     return list.sort((a, b) => b.sortOrder - a.sortOrder);
-  }, [categories, keyword]);
+  }, [categories, keyword, catStatusFilter]);
+
+  const categoryOptions = useMemo(
+    () => deriveDiseaseCategoryOptions(categories, diseases),
+    [categories, diseases]
+  );
+  const diseaseSummary = useMemo(() => deriveDiseaseSummary(diseases), [diseases]);
+  const categorySummary = useMemo(
+    () => deriveDiseaseCategorySummary(categories, diseases),
+    [categories, diseases]
+  );
 
   const handleOpenDiseaseModal = (item?: DiseaseItem) => {
     if (item) {
@@ -241,7 +106,7 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
     } else {
       setDiseaseForm({
         name: '',
-        category: '消化内科',
+        category: DEFAULT_DISEASE_CATEGORY,
         status: '已发布',
         intro: '',
         symptoms: '',
@@ -254,15 +119,20 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
 
   const handleSaveDisease = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!diseaseForm.name) {
+    const diseaseName = (diseaseForm.name || '').trim();
+    if (!diseaseName) {
       onNotice('请输入疾病名称');
+      return;
+    }
+    if (diseases.some((d) => d.name === diseaseName && d.id !== diseaseModal.item?.id)) {
+      onNotice('已存在同名疾病条目');
       return;
     }
     if (diseaseModal.isCreate) {
       const newItem: DiseaseItem = {
         id: 'DIS_' + Date.now(),
-        name: diseaseForm.name || '',
-        category: diseaseForm.category || '消化内科',
+        name: diseaseName,
+        category: diseaseForm.category || DEFAULT_DISEASE_CATEGORY,
         sharesCount: 0,
         collectsCount: 0,
         status: (diseaseForm.status as any) || '已发布',
@@ -278,7 +148,7 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
     } else if (diseaseModal.item) {
       setDiseases(
         diseases.map((d) =>
-          d.id === diseaseModal.item!.id ? { ...d, ...diseaseForm, lastUpdateTime: '2026-09-19 16:30:00' } : d
+          d.id === diseaseModal.item!.id ? { ...d, ...diseaseForm, name: diseaseName, lastUpdateTime: '2026-09-19 16:30:00' } : d
         )
       );
       onNotice('疾病条目已被修改');
@@ -295,15 +165,20 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
 
   const handleSaveCat = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!catForm.name) {
+    const catName = catForm.name.trim();
+    if (!catName) {
       onNotice('请输入分类名称');
+      return;
+    }
+    if (categories.some((c) => c.name === catName && c.id !== catModal.item?.id)) {
+      onNotice('已存在同名疾病分类');
       return;
     }
     if (catModal.isCreate) {
       const newCat: DiseaseCategoryItem = {
         id: 'DCAT_' + Date.now(),
         sortOrder: catForm.sortOrder,
-        name: catForm.name,
+        name: catName,
         diseaseCount: 0,
         updater: '管理员',
         lastUpdateTime: '2026-09-19 16:00:00',
@@ -315,7 +190,7 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
       setCategories(
         categories.map((c) =>
           c.id === catModal.item!.id
-            ? { ...c, name: catForm.name, sortOrder: catForm.sortOrder, status: catForm.status, lastUpdateTime: '2026-09-19 16:00:00' }
+            ? { ...c, name: catName, sortOrder: catForm.sortOrder, status: catForm.status, lastUpdateTime: '2026-09-19 16:00:00' }
             : c
         )
       );
@@ -349,86 +224,32 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
       <div className="p-6 max-w-[1600px] mx-auto text-xs space-y-6">
         <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-4">
           {renderHeaderTitle('疾病管理')}
-          <div className="flex flex-wrap items-center gap-4 text-xs">
-            <div className="flex items-center space-x-2">
-              <span className="text-gray-500 font-medium">状态</span>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="border border-gray-200 rounded-md px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:border-[#10b981]"
-              >
-                <option value="全部">全部状态</option>
-                <option value="已发布">已发布</option>
-                <option value="草稿">草稿</option>
-              </select>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <span className="text-gray-500 font-medium">分类</span>
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="border border-gray-200 rounded-md px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:border-[#10b981]"
-              >
-                <option value="全部">全部分类</option>
-                <option value="心血管内科">心血管内科</option>
-                <option value="消化内科">消化内科</option>
-                <option value="骨科">骨科</option>
-                <option value="神经内科">神经内科</option>
-                <option value="普通内科">普通内科</option>
-              </select>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <span className="text-gray-500 font-medium">更新时间</span>
-              <div className="flex items-center space-x-1.5 border border-gray-200 rounded-md px-3 py-1.5 bg-white">
-                <input
-                  type="date"
-                  value={dateStart}
-                  onChange={(e) => setDateStart(e.target.value)}
-                  className="focus:outline-none text-gray-700 text-xs"
-                />
-                <span className="text-gray-400">~</span>
-                <input
-                  type="date"
-                  value={dateEnd}
-                  onChange={(e) => setDateEnd(e.target.value)}
-                  className="focus:outline-none text-gray-700 text-xs"
-                />
-                <Calendar className="w-3.5 h-3.5 text-gray-400" />
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2 min-w-[240px]">
-              <input
-                type="text"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder="请输入疾病名称/症状"
-                className="flex-1 px-3 py-1.5 border border-gray-200 rounded-md text-gray-700 focus:outline-none focus:border-[#10b981]"
-              />
-              <button
-                onClick={() => onNotice(`检索到 ${filteredDiseases.length} 个疾病条目`)}
-                className="p-2 bg-[#10b981] hover:bg-[#059669] text-white rounded-md transition-colors shrink-0"
-              >
-                <Search className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => {
-                  setKeyword('');
-                  setStatusFilter('全部');
-                  setCategoryFilter('全部');
-                  setDateStart('');
-                  setDateEnd('');
-                  onNotice('已重置');
-                }}
-                className="p-2 border border-gray-200 hover:bg-gray-50 text-gray-500 rounded-md transition-colors shrink-0"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+          <DiseaseFilterBar
+            statusFilter={statusFilter}
+            categoryFilter={categoryFilter}
+            categoryOptions={categoryOptions}
+            dateStart={dateStart}
+            dateEnd={dateEnd}
+            keyword={keyword}
+            resultCount={filteredDiseases.length}
+            onStatusChange={setStatusFilter}
+            onCategoryChange={setCategoryFilter}
+            onDateStartChange={setDateStart}
+            onDateEndChange={setDateEnd}
+            onKeywordChange={setKeyword}
+            onSearch={() => onNotice(`检索到 ${filteredDiseases.length} 个疾病条目`)}
+            onReset={() => {
+              setKeyword('');
+              setStatusFilter('全部');
+              setCategoryFilter('全部');
+              setDateStart('');
+              setDateEnd('');
+              onNotice('已重置');
+            }}
+          />
         </div>
+
+        <DiseaseSummaryStrip variant="diseases" summary={diseaseSummary} />
 
         <div className="bg-white rounded-xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] overflow-hidden">
           <div className="p-4 flex items-center justify-between border-b border-gray-100">
@@ -457,6 +278,13 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
+                {filteredDiseases.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="py-10 text-center text-gray-400">
+                      暂无符合条件的疾病记录
+                    </td>
+                  </tr>
+                )}
                 {filteredDiseases.map((item) => (
                   <tr key={item.id} className="hover:bg-gray-50/60 transition-colors">
                     <td className="py-3.5 px-4 font-medium text-gray-800">{item.name}</td>
@@ -526,15 +354,15 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
                   <div className="space-y-1">
                     <label className="text-gray-600 font-medium">科室分类</label>
                     <select
-                      value={diseaseForm.category || '消化内科'}
+                      value={diseaseForm.category || DEFAULT_DISEASE_CATEGORY}
                       onChange={(e) => setDiseaseForm({ ...diseaseForm, category: e.target.value })}
                       className="w-full px-3 py-1.5 border border-gray-200 rounded-md bg-white focus:outline-none focus:border-[#10b981]"
                     >
-                      <option value="消化内科">消化内科</option>
-                      <option value="心血管内科">心血管内科</option>
-                      <option value="骨科">骨科</option>
-                      <option value="神经内科">神经内科</option>
-                      <option value="普通内科">普通内科</option>
+                      {categoryOptions.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -597,7 +425,23 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
     <div className="p-6 max-w-[1600px] mx-auto text-xs space-y-6">
       <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-4">
         {renderHeaderTitle('疾病分类管理')}
-        <div className="flex items-center space-x-3 max-w-md">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center space-x-2">
+            <span className="text-gray-500 font-medium">状态</span>
+            <select
+              value={catStatusFilter}
+              onChange={(e) => setCatStatusFilter(e.target.value)}
+              className="border border-gray-200 rounded-md px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:border-[#10b981]"
+            >
+              <option value="全部">全部状态</option>
+              {DISEASE_CATEGORY_STATUS_OPTIONS.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </div>
+        <div className="flex items-center space-x-3 flex-1 max-w-md">
           <input
             type="text"
             value={keyword}
@@ -612,16 +456,20 @@ export const DiseaseManagement: React.FC<DiseaseManagementProps> = ({
             <Search className="w-4 h-4" />
           </button>
           <button
-            onClick={() => { setKeyword(''); onNotice('重置搜索'); }}
+            onClick={() => { setKeyword(''); setCatStatusFilter('全部'); onNotice('重置搜索'); }}
             className="p-2 border border-gray-200 hover:bg-gray-50 text-gray-500 rounded-md transition-colors shrink-0"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
         </div>
+        </div>
       </div>
 
+      <DiseaseSummaryStrip variant="categories" summary={categorySummary} />
+
       <div className="bg-white rounded-xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] overflow-hidden">
-        <div className="p-4 flex items-center justify-end border-b border-gray-100">
+        <div className="p-4 flex items-center justify-between border-b border-gray-100">
+          <div className="text-gray-500">共 <span className="text-[#10b981] font-semibold">{filteredCats.length}</span> 个疾病分类</div>
           <button
             onClick={() => {
               setCatForm({ name: '', sortOrder: filteredCats.length + 1, status: '启用' });
