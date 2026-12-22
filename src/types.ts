@@ -616,13 +616,16 @@ export interface DiseaseCategoryItem {
   status: DiseaseCategoryStatus;
 }
 
+export type InstitutionStatus = '已发布' | '草稿';
+export type InstitutionTagStatus = '启用' | '禁用';
+
 export interface InstitutionItem {
   id: string;
   name: string;
   featureTags: string[];
   sharesCount: number;
   collectsCount: number;
-  status: '已发布' | '草稿';
+  status: InstitutionStatus;
   updater: string;
   lastUpdateTime: string; // YYYY-MM-DD HH:mm:ss in 2026-09-01..2026-09-19
   coverImage?: string;
@@ -638,7 +641,7 @@ export interface InstitutionTagItem {
   institutionCount: number;
   updater: string;
   lastUpdateTime: string; // YYYY-MM-DD HH:mm:ss in 2026-09-01..2026-09-19
-  status: '启用' | '禁用';
+  status: InstitutionTagStatus;
 }
 
 export interface LectureVideoItem {

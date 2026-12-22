@@ -1,6 +1,20 @@
 import React, { useState, useMemo } from 'react';
-import { Search, RotateCcw, Plus, X, Calendar, Phone, MapPin } from 'lucide-react';
-import { SubPageId, InstitutionItem, InstitutionTagItem } from '../../types';
+import { Plus, X, Phone } from 'lucide-react';
+import { SubPageId, InstitutionItem, InstitutionTagItem, InstitutionTagStatus } from '../../types';
+import {
+  DEFAULT_INSTITUTION_BUSINESS_HOURS,
+  DEFAULT_INSTITUTION_COVER,
+  DEFAULT_INSTITUTION_FEATURE_TAGS,
+  INITIAL_INSTITUTIONS,
+  INITIAL_INSTITUTION_TAGS,
+  countLinkedInstitutions,
+  normalizeInstitutionFeatureTag,
+  summarizeInstitutions,
+  summarizeInstitutionTags,
+} from '../../data/institutionData';
+import { InstitutionFilterBar } from './InstitutionFilterBar';
+import { InstitutionFormModal } from './InstitutionFormModal';
+import { InstitutionSummaryStrip } from './InstitutionSummaryStrip';
 
 interface InstitutionManagementProps {
   subPageId: SubPageId;
@@ -8,146 +22,19 @@ interface InstitutionManagementProps {
   onConfirmDelete: (title: string, message: string, onConfirm: () => void) => void;
 }
 
-const INITIAL_INSTITUTIONS: InstitutionItem[] = [
-  {
-    id: 'INST_001',
-    name: '金慧福养老机构（朝阳店）',
-    featureTags: ['24h监护', '特殊护理', '日间照料'],
-    sharesCount: 100,
-    collectsCount: 35,
-    status: '已发布',
-    updater: '李明明',
-    lastUpdateTime: '2026-09-19 10:09:09',
-    coverImage: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?w=200&auto=format&fit=crop&q=80',
-    businessHours: '08:00 - 20:00',
-    address: '北京市朝阳区北苑路88号院',
-    phone: '010-88886666',
-    detailHtml: '<p>拥有专业护理团队与现代化生活娱乐设施，为高龄长者提供舒适温馨的养护家园。</p>',
-  },
-  {
-    id: 'INST_002',
-    name: '泰康之家·燕园高级养老社区',
-    featureTags: ['医养结合', '康复训练', '24h监护'],
-    sharesCount: 180,
-    collectsCount: 62,
-    status: '已发布',
-    updater: '张主管',
-    lastUpdateTime: '2026-09-17 15:30:00',
-    coverImage: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=200&auto=format&fit=crop&q=80',
-    businessHours: '24小时全天候',
-    address: '北京市昌平区南头村泰康路1号',
-    phone: '010-66778899',
-    detailHtml: '<p>大规模、全功能、医养结合的高品质养老社区，配有二级康复医院。</p>',
-  },
-  {
-    id: 'INST_003',
-    name: '亲和源老年公寓（浦东店）',
-    featureTags: ['日间照料', '心理疏导'],
-    sharesCount: 125,
-    collectsCount: 41,
-    status: '已发布',
-    updater: '李明明',
-    lastUpdateTime: '2026-09-14 09:40:00',
-    coverImage: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=200&auto=format&fit=crop&q=80',
-    businessHours: '08:00 - 18:00',
-    address: '上海市浦东新区秀浦路2555号',
-    phone: '021-55443322',
-    detailHtml: '<p>以会员制为特色的老年社群公寓，丰富文娱活动与居家式照料服务。</p>',
-  },
-  {
-    id: 'INST_004',
-    name: '松堂关怀医院与护理院',
-    featureTags: ['临终关怀', '特殊护理'],
-    sharesCount: 90,
-    collectsCount: 28,
-    status: '已发布',
-    updater: '王主管',
-    lastUpdateTime: '2026-09-10 11:15:00',
-    coverImage: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=200&auto=format&fit=crop&q=80',
-    businessHours: '24小时全天候',
-    address: '北京市朝阳区管庄东里',
-    phone: '010-51234567',
-    detailHtml: '<p>国内首家临终关怀医院，注重尊严与舒缓疗护。</p>',
-  },
-  {
-    id: 'INST_005',
-    name: '乐成养老·双井恭和苑',
-    featureTags: ['认知症照护', '24h监护'],
-    sharesCount: 150,
-    collectsCount: 55,
-    status: '已发布',
-    updater: '李明明',
-    lastUpdateTime: '2026-09-05 16:00:00',
-    coverImage: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=200&auto=format&fit=crop&q=80',
-    businessHours: '24小时全天候',
-    address: '北京市朝阳区双井广渠门外大街1号',
-    phone: '010-87654321',
-    detailHtml: '<p>直营连锁高品质养老机构，专注于失能失智长者的精细化照护。</p>',
-  },
-];
-
-const INITIAL_TAGS: InstitutionTagItem[] = [
-  {
-    id: 'ITAG_001',
-    name: '24小时监护',
-    institutionCount: 500,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-18 10:09:09',
-    status: '启用',
-  },
-  {
-    id: 'ITAG_002',
-    name: '特殊护理',
-    institutionCount: 380,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-16 14:30:00',
-    status: '启用',
-  },
-  {
-    id: 'ITAG_003',
-    name: '康复训练',
-    institutionCount: 290,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-14 11:00:00',
-    status: '启用',
-  },
-  {
-    id: 'ITAG_004',
-    name: '临终关怀',
-    institutionCount: 150,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-11 09:20:00',
-    status: '启用',
-  },
-  {
-    id: 'ITAG_005',
-    name: '认知症照护',
-    institutionCount: 220,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-08 16:45:00',
-    status: '启用',
-  },
-  {
-    id: 'ITAG_006',
-    name: '日间照料',
-    institutionCount: 310,
-    updater: '李明明',
-    lastUpdateTime: '2026-09-04 10:15:00',
-    status: '启用',
-  },
-];
-
 export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
   subPageId,
   onNotice,
   onConfirmDelete,
 }) => {
   const [institutions, setInstitutions] = useState<InstitutionItem[]>(INITIAL_INSTITUTIONS);
-  const [tags, setTags] = useState<InstitutionTagItem[]>(INITIAL_TAGS);
+  const [tags, setTags] = useState<InstitutionTagItem[]>(INITIAL_INSTITUTION_TAGS);
 
   // Filters
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('全部');
+  const [featureTagFilter, setFeatureTagFilter] = useState('全部');
+  const [tagStatusFilter, setTagStatusFilter] = useState('全部');
   const [dateStart, setDateStart] = useState('');
   const [dateEnd, setDateEnd] = useState('');
 
@@ -162,10 +49,10 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
     name: '',
     phone: '',
     address: '',
-    businessHours: '08:00 - 20:00',
+    businessHours: DEFAULT_INSTITUTION_BUSINESS_HOURS,
     status: '已发布',
-    coverImage: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?w=200&auto=format&fit=crop&q=80',
-    featureTags: ['24h监护'],
+    coverImage: DEFAULT_INSTITUTION_COVER,
+    featureTags: [...DEFAULT_INSTITUTION_FEATURE_TAGS],
   });
 
   const [tagModal, setTagModal] = useState<{
@@ -174,31 +61,57 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
     isCreate: boolean;
   }>({ isOpen: false, item: null, isCreate: false });
 
-  const [tagForm, setTagForm] = useState<{ name: string; status: '启用' | '禁用' }>({
+  const [tagForm, setTagForm] = useState<{ name: string; status: InstitutionTagStatus }>({
     name: '',
     status: '启用',
   });
 
+  // 特色标签筛选选项：标签库启用项与机构已用标签合并去重，随增删改联动
+  const featureTagOptions = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...tags.filter((tag) => tag.status === '启用').map((tag) => tag.name),
+          ...institutions.flatMap((item) => item.featureTags.map(normalizeInstitutionFeatureTag)),
+        ]),
+      ),
+    [tags, institutions],
+  );
+
   const filteredInsts = useMemo(() => {
     let list = [...institutions];
     if (statusFilter !== '全部') list = list.filter((i) => i.status === statusFilter);
+    if (featureTagFilter !== '全部') {
+      list = list.filter((i) =>
+        i.featureTags.some((tag) => normalizeInstitutionFeatureTag(tag) === featureTagFilter),
+      );
+    }
+    if (dateStart) list = list.filter((i) => i.lastUpdateTime.slice(0, 10) >= dateStart);
+    if (dateEnd) list = list.filter((i) => i.lastUpdateTime.slice(0, 10) <= dateEnd);
     if (keyword) {
-      const k = keyword.toLowerCase();
+      const k = keyword.trim().toLowerCase();
       list = list.filter(
-        (i) => i.name.toLowerCase().includes(k) || (i.address && i.address.toLowerCase().includes(k))
+        (i) =>
+          i.name.toLowerCase().includes(k) ||
+          (i.address && i.address.toLowerCase().includes(k)) ||
+          (i.phone && i.phone.toLowerCase().includes(k)),
       );
     }
     return list.sort((a, b) => b.lastUpdateTime.localeCompare(a.lastUpdateTime));
-  }, [institutions, statusFilter, keyword]);
+  }, [institutions, statusFilter, featureTagFilter, dateStart, dateEnd, keyword]);
 
   const filteredTags = useMemo(() => {
     let list = [...tags];
+    if (tagStatusFilter !== '全部') list = list.filter((t) => t.status === tagStatusFilter);
     if (keyword) {
-      const k = keyword.toLowerCase();
+      const k = keyword.trim().toLowerCase();
       list = list.filter((t) => t.name.toLowerCase().includes(k));
     }
     return list.sort((a, b) => b.lastUpdateTime.localeCompare(a.lastUpdateTime));
-  }, [tags, keyword]);
+  }, [tags, tagStatusFilter, keyword]);
+
+  const institutionSummary = useMemo(() => summarizeInstitutions(institutions), [institutions]);
+  const tagSummary = useMemo(() => summarizeInstitutionTags(tags, institutions), [tags, institutions]);
 
   const handleOpenInstModal = (item?: InstitutionItem) => {
     if (item) {
@@ -209,10 +122,10 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
         name: '',
         phone: '',
         address: '',
-        businessHours: '08:00 - 20:00',
+        businessHours: DEFAULT_INSTITUTION_BUSINESS_HOURS,
         status: '已发布',
-        coverImage: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?w=200&auto=format&fit=crop&q=80',
-        featureTags: ['24h监护', '特殊护理'],
+        coverImage: DEFAULT_INSTITUTION_COVER,
+        featureTags: [...DEFAULT_INSTITUTION_FEATURE_TAGS],
       });
       setInstModal({ isOpen: true, item: null, isCreate: true });
     }
@@ -220,18 +133,28 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
 
   const handleSaveInst = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!instForm.name) {
+    const instName = (instForm.name || '').trim();
+    if (!instName) {
       onNotice('请输入机构名称');
       return;
     }
+    if (institutions.some((i) => i.name.trim() === instName && i.id !== instModal.item?.id)) {
+      onNotice('已存在同名机构，请换一个名称');
+      return;
+    }
+    const normalizedForm: Partial<InstitutionItem> = {
+      ...instForm,
+      name: instName,
+      featureTags: Array.from(new Set((instForm.featureTags || []).map(normalizeInstitutionFeatureTag))),
+    };
     if (instModal.isCreate) {
       const newItem: InstitutionItem = {
         id: 'INST_' + Date.now(),
-        name: instForm.name || '',
-        featureTags: instForm.featureTags || ['24h监护'],
+        name: instName,
+        featureTags: normalizedForm.featureTags || [...DEFAULT_INSTITUTION_FEATURE_TAGS],
         sharesCount: 0,
         collectsCount: 0,
-        status: (instForm.status as any) || '已发布',
+        status: instForm.status || '已发布',
         updater: '管理员',
         lastUpdateTime: '2026-09-19 16:30:00',
         coverImage: instForm.coverImage,
@@ -244,7 +167,7 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
     } else if (instModal.item) {
       setInstitutions(
         institutions.map((i) =>
-          i.id === instModal.item!.id ? { ...i, ...instForm, lastUpdateTime: '2026-09-19 16:30:00' } : i
+          i.id === instModal.item!.id ? { ...i, ...normalizedForm, lastUpdateTime: '2026-09-19 16:30:00' } : i
         )
       );
       onNotice('机构数据已被修改');
@@ -261,14 +184,19 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
 
   const handleSaveTag = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tagForm.name) {
+    const tagName = tagForm.name.trim();
+    if (!tagName) {
       onNotice('请输入标签名称');
+      return;
+    }
+    if (tags.some((t) => t.name.trim() === tagName && t.id !== tagModal.item?.id)) {
+      onNotice('已存在同名标签，请换一个名称');
       return;
     }
     if (tagModal.isCreate) {
       const newTag: InstitutionTagItem = {
         id: 'ITAG_' + Date.now(),
-        name: tagForm.name,
+        name: tagName,
         institutionCount: 0,
         updater: '管理员',
         lastUpdateTime: '2026-09-19 16:00:00',
@@ -280,7 +208,7 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
       setTags(
         tags.map((t) =>
           t.id === tagModal.item!.id
-            ? { ...t, name: tagForm.name, status: tagForm.status, lastUpdateTime: '2026-09-19 16:00:00' }
+            ? { ...t, name: tagName, status: tagForm.status, lastUpdateTime: '2026-09-19 16:00:00' }
             : t
         )
       );
@@ -314,69 +242,32 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
       <div className="p-6 max-w-[1600px] mx-auto text-xs space-y-6">
         <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-4">
           {renderHeaderTitle('机构列表管理')}
-          <div className="flex flex-wrap items-center gap-4 text-xs">
-            <div className="flex items-center space-x-2">
-              <span className="text-gray-500 font-medium">状态</span>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="border border-gray-200 rounded-md px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:border-[#10b981]"
-              >
-                <option value="全部">全部状态</option>
-                <option value="已发布">已发布</option>
-                <option value="草稿">草稿</option>
-              </select>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <span className="text-gray-500 font-medium">更新时间</span>
-              <div className="flex items-center space-x-1.5 border border-gray-200 rounded-md px-3 py-1.5 bg-white">
-                <input
-                  type="date"
-                  value={dateStart}
-                  onChange={(e) => setDateStart(e.target.value)}
-                  className="focus:outline-none text-gray-700 text-xs"
-                />
-                <span className="text-gray-400">~</span>
-                <input
-                  type="date"
-                  value={dateEnd}
-                  onChange={(e) => setDateEnd(e.target.value)}
-                  className="focus:outline-none text-gray-700 text-xs"
-                />
-                <Calendar className="w-3.5 h-3.5 text-gray-400" />
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2 min-w-[240px]">
-              <input
-                type="text"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder="请输入机构名称/地址"
-                className="flex-1 px-3 py-1.5 border border-gray-200 rounded-md text-gray-700 focus:outline-none focus:border-[#10b981]"
-              />
-              <button
-                onClick={() => onNotice(`检索到 ${filteredInsts.length} 家养老机构`)}
-                className="p-2 bg-[#10b981] hover:bg-[#059669] text-white rounded-md transition-colors shrink-0"
-              >
-                <Search className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => {
-                  setKeyword('');
-                  setStatusFilter('全部');
-                  setDateStart('');
-                  setDateEnd('');
-                  onNotice('已重置');
-                }}
-                className="p-2 border border-gray-200 hover:bg-gray-50 text-gray-500 rounded-md transition-colors shrink-0"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+          <InstitutionFilterBar
+            variant="institutions"
+            keyword={keyword}
+            onKeywordChange={setKeyword}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            featureTagFilter={featureTagFilter}
+            onFeatureTagFilterChange={setFeatureTagFilter}
+            featureTagOptions={featureTagOptions}
+            dateStart={dateStart}
+            dateEnd={dateEnd}
+            onDateStartChange={setDateStart}
+            onDateEndChange={setDateEnd}
+            onSearch={() => onNotice(`检索到 ${filteredInsts.length} 家养老机构`)}
+            onReset={() => {
+              setKeyword('');
+              setStatusFilter('全部');
+              setFeatureTagFilter('全部');
+              setDateStart('');
+              setDateEnd('');
+              onNotice('已重置');
+            }}
+          />
         </div>
+
+        <InstitutionSummaryStrip variant="institutions" summary={institutionSummary} />
 
         <div className="bg-white rounded-xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] overflow-hidden">
           <div className="p-4 flex items-center justify-between border-b border-gray-100">
@@ -406,7 +297,12 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {filteredInsts.map((item) => (
+                {filteredInsts.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="py-12 text-center text-gray-400">暂无符合条件的养老机构</td>
+                  </tr>
+                ) : (
+                  filteredInsts.map((item) => (
                   <tr key={item.id} className="hover:bg-gray-50/60 transition-colors">
                     <td className="py-3.5 px-4">
                       <img
@@ -457,104 +353,22 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  ))
+                )}
               </tbody>
             </table>
           </div>
         </div>
 
-        {/* Modal for Inst */}
         {instModal.isOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs">
-            <div className="bg-white rounded-xl w-full max-w-lg overflow-hidden shadow-2xl border border-gray-100 animate-in fade-in zoom-in-95 duration-150">
-              <div className="px-6 py-4 flex items-center justify-between border-b border-gray-100">
-                <h3 className="text-sm font-semibold text-gray-800">
-                  {instModal.isCreate ? '新增养老机构' : '编辑养老机构'}
-                </h3>
-                <button
-                  onClick={() => setInstModal({ isOpen: false, item: null, isCreate: false })}
-                  className="text-gray-400 hover:text-gray-600 p-1"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveInst} className="p-6 space-y-4 text-xs">
-                <div className="space-y-1">
-                  <label className="text-gray-600 font-medium">机构名称 <span className="text-red-500">*</span></label>
-                  <input
-                    type="text"
-                    required
-                    value={instForm.name || ''}
-                    onChange={(e) => setInstForm({ ...instForm, name: e.target.value })}
-                    placeholder="请输入机构名称"
-                    className="w-full px-3 py-1.5 border border-gray-200 rounded-md focus:outline-none focus:border-[#10b981]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-gray-600 font-medium">联系电话</label>
-                    <input
-                      type="text"
-                      value={instForm.phone || ''}
-                      onChange={(e) => setInstForm({ ...instForm, phone: e.target.value })}
-                      placeholder="010-88886666"
-                      className="w-full px-3 py-1.5 border border-gray-200 rounded-md focus:outline-none focus:border-[#10b981]"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-gray-600 font-medium">营业时间</label>
-                    <input
-                      type="text"
-                      value={instForm.businessHours || ''}
-                      onChange={(e) => setInstForm({ ...instForm, businessHours: e.target.value })}
-                      placeholder="08:00 - 20:00"
-                      className="w-full px-3 py-1.5 border border-gray-200 rounded-md focus:outline-none focus:border-[#10b981]"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-gray-600 font-medium">机构地址</label>
-                  <input
-                    type="text"
-                    value={instForm.address || ''}
-                    onChange={(e) => setInstForm({ ...instForm, address: e.target.value })}
-                    placeholder="请输入详细地址"
-                    className="w-full px-3 py-1.5 border border-gray-200 rounded-md focus:outline-none focus:border-[#10b981]"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-gray-600 font-medium">封面图片 URL</label>
-                  <input
-                    type="text"
-                    value={instForm.coverImage || ''}
-                    onChange={(e) => setInstForm({ ...instForm, coverImage: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-gray-200 rounded-md focus:outline-none focus:border-[#10b981]"
-                  />
-                </div>
-
-                <div className="pt-4 flex items-center justify-end space-x-3 border-t border-gray-100">
-                  <button
-                    type="button"
-                    onClick={() => setInstModal({ isOpen: false, item: null, isCreate: false })}
-                    className="px-4 py-1.5 border border-gray-200 hover:bg-gray-50 text-gray-600 rounded-md"
-                  >
-                    取消
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-1.5 bg-[#10b981] hover:bg-[#059669] text-white rounded-md font-medium"
-                  >
-                    确定
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
+          <InstitutionFormModal
+            isCreate={instModal.isCreate}
+            form={instForm}
+            availableFeatureTags={featureTagOptions}
+            onFormChange={setInstForm}
+            onClose={() => setInstModal({ isOpen: false, item: null, isCreate: false })}
+            onSubmit={handleSaveInst}
+          />
         )}
       </div>
     );
@@ -565,28 +379,22 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
     <div className="p-6 max-w-[1600px] mx-auto text-xs space-y-6">
       <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-4">
         {renderHeaderTitle('机构标签管理')}
-        <div className="flex items-center space-x-3 max-w-md">
-          <input
-            type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="请输入标签名称"
-            className="flex-1 px-3 py-1.5 border border-gray-200 rounded-md text-gray-700 focus:outline-none focus:border-[#10b981]"
-          />
-          <button
-            onClick={() => onNotice(`检索到 ${filteredTags.length} 个机构标签`)}
-            className="p-2 bg-[#10b981] hover:bg-[#059669] text-white rounded-md transition-colors shrink-0"
-          >
-            <Search className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => { setKeyword(''); onNotice('已重置'); }}
-            className="p-2 border border-gray-200 hover:bg-gray-50 text-gray-500 rounded-md transition-colors shrink-0"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-        </div>
+        <InstitutionFilterBar
+          variant="tags"
+          keyword={keyword}
+          onKeywordChange={setKeyword}
+          statusFilter={tagStatusFilter}
+          onStatusFilterChange={setTagStatusFilter}
+          onSearch={() => onNotice(`检索到 ${filteredTags.length} 个机构标签`)}
+          onReset={() => {
+            setKeyword('');
+            setTagStatusFilter('全部');
+            onNotice('已重置');
+          }}
+        />
       </div>
+
+      <InstitutionSummaryStrip variant="tags" summary={tagSummary} />
 
       <div className="bg-white rounded-xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] overflow-hidden">
         <div className="p-4 flex items-center justify-end border-b border-gray-100">
@@ -607,7 +415,7 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
             <thead>
               <tr className="border-b border-gray-100 text-gray-600 bg-gray-50/50">
                 <th className="py-3.5 px-4 font-medium">标签名称</th>
-                <th className="py-3.5 px-4 font-medium text-center">关联机构数</th>
+                <th className="py-3.5 px-4 font-medium text-center">关联机构数 / 本页实际</th>
                 <th className="py-3.5 px-4 font-medium">更新人</th>
                 <th className="py-3.5 px-4 font-medium">更新时间</th>
                 <th className="py-3.5 px-4 font-medium text-center">状态</th>
@@ -615,10 +423,15 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filteredTags.map((item) => (
+              {filteredTags.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-gray-400">暂无符合条件的机构标签</td>
+                </tr>
+              ) : (
+                filteredTags.map((item) => (
                 <tr key={item.id} className="hover:bg-gray-50/60 transition-colors">
                   <td className="py-3.5 px-4 font-medium text-gray-800">{item.name}</td>
-                  <td className="py-3.5 px-4 text-center font-mono text-gray-600">{item.institutionCount}</td>
+                  <td className="py-3.5 px-4 text-center font-mono text-gray-600">{item.institutionCount} / {countLinkedInstitutions(institutions, item.name)}</td>
                   <td className="py-3.5 px-4 text-gray-700">{item.updater}</td>
                   <td className="py-3.5 px-4 font-mono text-gray-500 whitespace-nowrap">{item.lastUpdateTime}</td>
                   <td className="py-3.5 px-4 text-center">
@@ -648,7 +461,8 @@ export const InstitutionManagement: React.FC<InstitutionManagementProps> = ({
                     </div>
                   </td>
                 </tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>
