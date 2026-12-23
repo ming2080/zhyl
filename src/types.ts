@@ -924,10 +924,13 @@ export interface GrowthRuleConfig {
 }
 
 // 优惠券管理（营销-优惠券）接口：与优惠券管理页展示一致
+export type CouponStatus = '可领用' | '已领完' | '已下架';
+export type CouponType = '公开券' | '私有券';
+
 export interface CouponItem {
   id: string;
   name: string;
-  status: '可领用' | '已领完' | '已下架';
+  status: CouponStatus;
   content: string; // e.g. "¥20 满200元可用"
   discountAmount: number;
   minSpend: number;
@@ -936,7 +939,7 @@ export interface CouponItem {
   claimedCount: number;
   totalCount: number;
   publishTime: string; // 2026-09-19 14:20:00 (descending)
-  couponType: '公开券' | '私有券';
+  couponType: CouponType;
   remarks?: string;
 }
 
@@ -951,7 +954,17 @@ export interface CouponDailyStat {
   discountAmount: number;
 }
 
-// 优惠券数据页五项汇总卡片数值（累计口径）
+export interface CouponSummary {
+  total: number;
+  claimable: number;
+  soldOut: number;
+  offline: number;
+  claimedCount: number;
+  totalCount: number;
+  claimRate: number;
+}
+
+// 优惠券数据页五项汇总卡片数值（由按日统计派生）
 export interface CouponStatsTotals {
   totalClaimed: number; // 领取总数量
   claimedUsers: number; // 领取人数

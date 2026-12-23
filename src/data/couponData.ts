@@ -1,4 +1,4 @@
-import type { CouponItem, CouponDailyStat, CouponStatsTotals } from '../types';
+import type { CouponItem, CouponDailyStat, CouponStatsTotals, CouponStatus, CouponSummary, CouponType } from '../types';
 
 // 优惠券管理页初始优惠券列表（与原页面初始展示一致）
 export const INITIAL_COUPONS: CouponItem[] = [
@@ -268,11 +268,39 @@ export const INITIAL_COUPON_STATS: CouponDailyStat[] = [
   },
 ];
 
-// 优惠券数据页五项汇总卡片数值（累计口径，与原页面初始展示一致）
-export const COUPON_STATS_TOTALS: CouponStatsTotals = {
-  totalClaimed: 1028,
-  claimedUsers: 712,
-  totalUsed: 55,
-  usedUsers: 123,
-  totalDiscount: 730,
+export const COUPON_STATUS_OPTIONS: CouponStatus[] = ['可领用', '已领完', '已下架'];
+export const COUPON_TYPE_OPTIONS: CouponType[] = ['公开券', '私有券'];
+export const COUPON_PAGE_SIZE = 10;
+
+/** 已下架优先；领取量达到总量时实际状态为已领完，避免列表与筛选口径不一致。 */
+export const getEffectiveCouponStatus = (coupon: CouponItem): CouponStatus =>
+  coupon.status === '已下架'
+    ? '已下架'
+    : coupon.totalCount > 0 && coupon.claimedCount >= coupon.totalCount
+      ? '已领完'
+      : '可领用';
+
+export const summarizeCoupons = (coupons: CouponItem[]): CouponSummary => {
+  const claimedCount = coupons.reduce((sum, c) => sum + c.claimedCount, 0);
+  const totalCount = coupons.reduce((sum, c) => sum + c.totalCount, 0);
+  const countBy = (status: CouponStatus) =>
+    coupons.filter((c) => getEffectiveCouponStatus(c) === status).length;
+  return {
+    total: coupons.length,
+    claimable: countBy('可领用'),
+    soldOut: countBy('已领完'),
+    offline: countBy('已下架'),
+    claimedCount,
+    totalCount,
+    claimRate: totalCount > 0 ? Math.round((claimedCount / totalCount) * 1000) / 10 : 0,
+  };
 };
+
+/** 数据页汇总只统计当前日期区间内的按日记录，随筛选联动。 */
+export const summarizeCouponStats = (stats: CouponDailyStat[]): CouponStatsTotals => ({
+  totalClaimed: stats.reduce((sum, s) => sum + s.claimedCount, 0),
+  claimedUsers: stats.reduce((sum, s) => sum + s.claimedUsers, 0),
+  totalUsed: stats.reduce((sum, s) => sum + s.usedCount, 0),
+  usedUsers: stats.reduce((sum, s) => sum + s.usedUsers, 0),
+  totalDiscount: stats.reduce((sum, s) => sum + s.discountAmount, 0),
+});

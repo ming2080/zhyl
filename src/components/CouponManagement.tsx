@@ -1,26 +1,27 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
-  Search,
-  RotateCcw,
-  ChevronDown,
   Calendar,
   Clock,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  ArrowLeft,
-  Download,
   Check,
   CheckCircle2,
   X,
 } from 'lucide-react';
-import type { CouponItem, CouponDailyStat } from '../types';
+import type { CouponItem, CouponType } from '../types';
 import {
   INITIAL_COUPONS,
   INITIAL_COUPON_STATS,
-  COUPON_STATS_TOTALS,
+  COUPON_PAGE_SIZE,
+  COUPON_TYPE_OPTIONS,
+  getEffectiveCouponStatus,
+  summarizeCoupons,
 } from '../data/couponData';
+import { CouponFilterBar } from './CouponFilterBar';
+import { CouponSummaryStrip } from './CouponSummaryStrip';
+import { CouponStatsView } from './CouponStatsView';
 
 interface CouponManagementProps {
   onNotice: (msg: string) => void;
@@ -33,10 +34,12 @@ export const CouponManagement: React.FC<CouponManagementProps> = ({ onNotice }) 
 
   // List filter state
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [scopeFilter, setScopeFilter] = useState<string>('all');
   const [keyword, setKeyword] = useState<string>('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 10;
+  const pageSize = COUPON_PAGE_SIZE;
 
   // Form State (Matches Screenshot 2 & 3: 新增优惠券)
   const [formName, setFormName] = useState('');
@@ -56,18 +59,27 @@ export const CouponManagement: React.FC<CouponManagementProps> = ({ onNotice }) 
   const [validDays, setValidDays] = useState('7');
   const [specifyProduct, setSpecifyProduct] = useState(false);
   const [specifyCustomer, setSpecifyCustomer] = useState(false);
-  const [couponType, setCouponType] = useState<'公开券' | '私有券'>('公开券');
+  const [couponType, setCouponType] = useState<CouponType>('公开券');
   const [remarks, setRemarks] = useState('');
 
-  // Stats view date filter
-  const [statsDateRange, setStatsDateRange] = useState('2026-09-01 ~ 2026-09-19');
-  const [statsData, setStatsData] = useState<CouponDailyStat[]>(INITIAL_COUPON_STATS);
+  // Stats view date filter（默认覆盖全部按日统计的日期范围）
+  const statsDates = INITIAL_COUPON_STATS.map((stat) => stat.date).sort();
+  const [statsStartDate, setStatsStartDate] = useState(statsDates[0] ?? '');
+  const [statsEndDate, setStatsEndDate] = useState(statsDates[statsDates.length - 1] ?? '');
+  const filteredStats = useMemo(
+    () => INITIAL_COUPON_STATS.filter((stat) => stat.date >= statsStartDate && stat.date <= statsEndDate),
+    [statsStartDate, statsEndDate]
+  );
+  const scopeOptions = useMemo(() => Array.from(new Set(coupons.map((c) => c.scope))), [coupons]);
+  const summary = useMemo(() => summarizeCoupons(coupons), [coupons]);
 
   // Filtered & sorted coupons (strictly descending by publishTime)
   const filteredCoupons = useMemo(() => {
     return coupons
       .filter((c) => {
-        const matchesStatus = statusFilter === 'all' || c.status === statusFilter;
+        const matchesStatus = statusFilter === 'all' || getEffectiveCouponStatus(c) === statusFilter;
+        const matchesType = typeFilter === 'all' || c.couponType === typeFilter;
+        const matchesScope = scopeFilter === 'all' || c.scope === scopeFilter;
         const q = keyword.trim().toLowerCase();
         const matchesKeyword =
           !q ||
@@ -76,16 +88,21 @@ export const CouponManagement: React.FC<CouponManagementProps> = ({ onNotice }) 
           c.scope.toLowerCase().includes(q) ||
           c.targetUser.toLowerCase().includes(q);
 
-        return matchesStatus && matchesKeyword;
+        return matchesStatus && matchesType && matchesScope && matchesKeyword;
       })
       .sort((a, b) => new Date(b.publishTime).getTime() - new Date(a.publishTime).getTime());
-  }, [coupons, statusFilter, keyword]);
+  }, [coupons, statusFilter, typeFilter, scopeFilter, keyword]);
 
   const totalPages = Math.ceil(filteredCoupons.length / pageSize) || 1;
   const paginatedCoupons = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return filteredCoupons.slice(start, start + pageSize);
-  }, [filteredCoupons, currentPage]);
+  }, [filteredCoupons, currentPage, pageSize]);
+
+  // 筛选或删除后若当前页超出范围，自动回落到最后一页，避免空页
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
 
   const handleOpenCreate = () => {
     setEditingCoupon(null);
@@ -126,6 +143,8 @@ export const CouponManagement: React.FC<CouponManagementProps> = ({ onNotice }) 
     setLimitType('limited');
     setMaxPerUser('1');
     setValidityType('permanent');
+    setSpecifyProduct(c.scope !== '全部商品');
+    setSpecifyCustomer(c.targetUser !== '全部客户');
     setCouponType(c.couponType);
     setRemarks(c.remarks || '');
     setViewMode('create');
@@ -137,8 +156,23 @@ export const CouponManagement: React.FC<CouponManagementProps> = ({ onNotice }) 
       onNotice('请输入优惠券名称');
       return;
     }
-    const amountVal = parseFloat(formAmount) || 20;
-    const minSpendVal = thresholdType === 'threshold' ? parseFloat(thresholdAmount) || 200 : 0;
+    if (coupons.some((c) => c.name === formName.trim() && c.id !== editingCoupon?.id)) {
+      onNotice('已存在同名优惠券，请更换名称');
+      return;
+    }
+    const amountVal = parseFloat(formAmount);
+    const countVal = parseInt(formCount, 10);
+    if (!amountVal || amountVal <= 0) { onNotice('请输入大于 0 的优惠券金额'); return; }
+    if (!countVal || countVal <= 0) { onNotice('请输入大于 0 的优惠券数量'); return; }
+    if (editingCoupon && countVal < editingCoupon.claimedCount) {
+      onNotice(`总数量不能小于已领取数量 ${editingCoupon.claimedCount}`);
+      return;
+    }
+    const minSpendVal = thresholdType === 'threshold' ? parseFloat(thresholdAmount) || 0 : 0;
+    if (thresholdType === 'threshold' && minSpendVal <= amountVal) {
+      onNotice('使用门槛须大于优惠券金额');
+      return;
+    }
     const contentStr =
       minSpendVal > 0 ? `¥${amountVal} 满${minSpendVal}元可用` : `¥${amountVal} 无门槛`;
 
@@ -152,7 +186,9 @@ export const CouponManagement: React.FC<CouponManagementProps> = ({ onNotice }) 
                 discountAmount: amountVal,
                 minSpend: minSpendVal,
                 content: contentStr,
-                totalCount: parseInt(formCount, 10) || item.totalCount,
+                totalCount: countVal,
+                scope: specifyProduct ? (item.scope === '全部商品' ? '指定适老服务/设备' : item.scope) : '全部商品',
+                targetUser: specifyCustomer ? (item.targetUser === '全部客户' ? '指定敬老用户群' : item.targetUser) : '全部客户',
                 couponType,
                 remarks: remarks.trim(),
               }
@@ -171,8 +207,8 @@ export const CouponManagement: React.FC<CouponManagementProps> = ({ onNotice }) 
         scope: specifyProduct ? '指定适老服务/设备' : '全部商品',
         targetUser: specifyCustomer ? '指定敬老用户群' : '全部客户',
         claimedCount: 0,
-        totalCount: parseInt(formCount, 10) || 200,
-        publishTime: '2026-09-19 16:00:00',
+        totalCount: countVal,
+        publishTime: new Date().toLocaleString('sv-SE').slice(0, 19),
         couponType,
         remarks: remarks.trim(),
       };
@@ -208,125 +244,26 @@ export const CouponManagement: React.FC<CouponManagementProps> = ({ onNotice }) 
       onNotice('请先选择需要批量操作的优惠券');
       return;
     }
-    onNotice(`已对选中的 ${selectedIds.length} 张优惠券执行批量上架/停发操作`);
+    const selected = coupons.filter((c) => selectedIds.includes(c.id));
+    const shouldOffline = selected.some((c) => getEffectiveCouponStatus(c) !== '已下架');
+    setCoupons((prev) => prev.map((c) => selectedIds.includes(c.id)
+      ? { ...c, status: shouldOffline ? '已下架' : '可领用' }
+      : c));
+    onNotice(`已批量${shouldOffline ? '下架' : '恢复上架'} ${selectedIds.length} 张优惠券`);
+    setSelectedIds([]);
   };
 
-  // -----------------------------------------------------------------
-  // VIEW: STATS (Matches Screenshot 4: 优惠券数据)
-  // -----------------------------------------------------------------
   if (viewMode === 'stats') {
     return (
-      <div className="p-6 max-w-[1600px] mx-auto text-xs space-y-5">
-        <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-5">
-          {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-            <div className="flex items-center space-x-2">
-              <span className="w-1.5 h-4 bg-[#10b981] rounded-full"></span>
-              <h1 className="text-sm font-semibold text-gray-800">优惠券数据</h1>
-            </div>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className="flex items-center space-x-1 text-gray-600 hover:text-gray-900 border border-gray-200 px-3 py-1.5 rounded-md"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>返回列表</span>
-            </button>
-          </div>
-
-          {/* Metric Cards (5 cards in a row matching Screenshot 4) */}
-          <div className="grid grid-cols-5 gap-4">
-            <div className="bg-[#f9fafb] border border-gray-100 rounded-xl p-4 text-center">
-              <p className="text-gray-500 text-xs">领取总数量</p>
-              <p className="text-2xl font-bold text-gray-800 font-mono mt-1">{COUPON_STATS_TOTALS.totalClaimed}</p>
-            </div>
-            <div className="bg-[#f9fafb] border border-gray-100 rounded-xl p-4 text-center">
-              <p className="text-gray-500 text-xs">领取人数</p>
-              <p className="text-2xl font-bold text-gray-800 font-mono mt-1">{COUPON_STATS_TOTALS.claimedUsers}</p>
-            </div>
-            <div className="bg-[#f9fafb] border border-gray-100 rounded-xl p-4 text-center">
-              <p className="text-gray-500 text-xs">使用总数量</p>
-              <p className="text-2xl font-bold text-gray-800 font-mono mt-1">{COUPON_STATS_TOTALS.totalUsed}</p>
-            </div>
-            <div className="bg-[#f9fafb] border border-gray-100 rounded-xl p-4 text-center">
-              <p className="text-gray-500 text-xs">使用人数</p>
-              <p className="text-2xl font-bold text-gray-800 font-mono mt-1">{COUPON_STATS_TOTALS.usedUsers}</p>
-            </div>
-            <div className="bg-[#f9fafb] border border-gray-100 rounded-xl p-4 text-center">
-              <p className="text-gray-500 text-xs">优惠金额 (元)</p>
-              <p className="text-2xl font-bold text-gray-800 font-mono mt-1">{COUPON_STATS_TOTALS.totalDiscount}</p>
-            </div>
-          </div>
-
-          {/* Date Filter & Export Button */}
-          <div className="flex items-center justify-between pt-3">
-            <div className="flex items-center space-x-2">
-              <span className="text-gray-500">选择日期</span>
-              <div className="flex items-center border border-gray-200 rounded-md px-3 py-1.5 bg-white space-x-2">
-                <input
-                  type="text"
-                  value="2026-09-01"
-                  readOnly
-                  className="w-20 text-center text-xs text-gray-700 focus:outline-none"
-                />
-                <span className="text-gray-400">~</span>
-                <input
-                  type="text"
-                  value="2026-09-19"
-                  readOnly
-                  className="w-20 text-center text-xs text-gray-700 focus:outline-none"
-                />
-                <Calendar className="w-3.5 h-3.5 text-gray-400" />
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onNotice('已成功导出2026年9月优惠券核销数据报表')}
-              className="px-4 py-1.5 border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-md font-medium transition-colors flex items-center space-x-1"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>导出</span>
-            </button>
-          </div>
-
-          {/* Stats Table (Descending from 2026-09-19 down to 2026-09-01) */}
-          <div className="overflow-x-auto border-t border-gray-100 pt-2">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-gray-100 text-gray-500 font-normal">
-                  <th className="py-3 px-4 w-12 text-center">
-                    <input type="checkbox" className="rounded text-[#10b981] accent-[#10b981]" />
-                  </th>
-                  <th className="py-3 px-4 font-normal text-gray-600">日期</th>
-                  <th className="py-3 px-4 font-normal text-gray-600">可领取数量</th>
-                  <th className="py-3 px-4 font-normal text-gray-600">领取数量</th>
-                  <th className="py-3 px-4 font-normal text-gray-600">领取人数</th>
-                  <th className="py-3 px-4 font-normal text-gray-600">使用数量</th>
-                  <th className="py-3 px-4 font-normal text-gray-600">使用人数</th>
-                  <th className="py-3 px-4 font-normal text-gray-600 font-mono">优惠金额 (元)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {statsData.map((stat) => (
-                  <tr key={stat.id} className="hover:bg-gray-50/70 transition-colors">
-                    <td className="py-3.5 px-4 text-center">
-                      <input type="checkbox" className="rounded text-[#10b981] accent-[#10b981]" />
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-gray-700">{stat.date}</td>
-                    <td className="py-3.5 px-4 font-mono text-gray-600">{stat.availableCount}</td>
-                    <td className="py-3.5 px-4 font-mono text-gray-600">{stat.claimedCount}</td>
-                    <td className="py-3.5 px-4 font-mono text-gray-600">{stat.claimedUsers}</td>
-                    <td className="py-3.5 px-4 font-mono text-gray-600">{stat.usedCount}</td>
-                    <td className="py-3.5 px-4 font-mono text-gray-600">{stat.usedUsers}</td>
-                    <td className="py-3.5 px-4 font-mono text-gray-700">{stat.discountAmount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      <CouponStatsView
+        stats={filteredStats}
+        startDate={statsStartDate}
+        endDate={statsEndDate}
+        onStartDateChange={setStatsStartDate}
+        onEndDateChange={setStatsEndDate}
+        onBack={() => setViewMode('list')}
+        onNotice={onNotice}
+      />
     );
   }
 
@@ -639,26 +576,12 @@ export const CouponManagement: React.FC<CouponManagementProps> = ({ onNotice }) 
             <div className="flex items-center">
               <label className="w-28 text-gray-600">优惠券类型</label>
               <div className="flex items-center space-x-6">
-                <label className="flex items-center space-x-2 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="couponType"
-                    checked={couponType === '公开券'}
-                    onChange={() => setCouponType('公开券')}
-                    className="text-[#10b981] accent-[#10b981]"
-                  />
-                  <span className="text-gray-700">公开券</span>
-                </label>
-                <label className="flex items-center space-x-2 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="couponType"
-                    checked={couponType === '私有券'}
-                    onChange={() => setCouponType('私有券')}
-                    className="text-[#10b981] accent-[#10b981]"
-                  />
-                  <span className="text-gray-700">私有券</span>
-                </label>
+                {COUPON_TYPE_OPTIONS.map((option) => (
+                  <label key={option} className="flex items-center space-x-2 cursor-pointer">
+                    <input type="radio" name="couponType" checked={couponType === option} onChange={() => setCouponType(option)} className="text-[#10b981] accent-[#10b981]" />
+                    <span className="text-gray-700">{option}</span>
+                  </label>
+                ))}
               </div>
             </div>
 
@@ -710,61 +633,26 @@ export const CouponManagement: React.FC<CouponManagementProps> = ({ onNotice }) 
           <h1 className="text-sm font-semibold text-gray-800">优惠券管理</h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center space-x-2">
-            <span className="text-gray-500 whitespace-nowrap">状态</span>
-            <div className="relative">
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="appearance-none bg-white border border-gray-200 rounded-md px-3 py-1.5 pr-8 text-xs text-gray-700 focus:outline-none focus:border-[#10b981]"
-              >
-                <option value="all">请选择</option>
-                <option value="可领用">可领用</option>
-                <option value="已领完">已领完</option>
-                <option value="已下架">已下架</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-2.5 pointer-events-none" />
-            </div>
-          </div>
-
-          <div className="flex items-center flex-1 max-w-sm">
-            <input
-              type="text"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="请输入关键字"
-              className="w-full border border-gray-200 rounded-md px-3 py-1.5 text-xs text-gray-700 focus:outline-none focus:border-[#10b981] placeholder:text-gray-400"
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNotice(`已检索到 ${filteredCoupons.length} 张优惠券`)}
-            className="w-8 h-8 rounded-md bg-[#10b981] hover:bg-[#059669] text-white flex items-center justify-center transition-colors"
-            title="搜索"
-          >
-            <Search className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setStatusFilter('all');
-              setKeyword('');
-              setCurrentPage(1);
-              onNotice('已重置优惠券筛选条件');
-            }}
-            className="w-8 h-8 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 flex items-center justify-center transition-colors"
-            title="重置"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-        </div>
+        <CouponFilterBar
+          statusFilter={statusFilter}
+          typeFilter={typeFilter}
+          scopeFilter={scopeFilter}
+          scopeOptions={scopeOptions}
+          keyword={keyword}
+          onStatusChange={(v) => { setStatusFilter(v); setCurrentPage(1); }}
+          onTypeChange={(v) => { setTypeFilter(v); setCurrentPage(1); }}
+          onScopeChange={(v) => { setScopeFilter(v); setCurrentPage(1); }}
+          onKeywordChange={(v) => { setKeyword(v); setCurrentPage(1); }}
+          onSearch={() => onNotice(`已检索到 ${filteredCoupons.length} 张优惠券`)}
+          onReset={() => {
+            setStatusFilter('all'); setTypeFilter('all'); setScopeFilter('all');
+            setKeyword(''); setCurrentPage(1);
+            onNotice('已重置优惠券筛选条件');
+          }}
+        />
       </div>
+
+      <CouponSummaryStrip summary={summary} filteredCount={filteredCoupons.length} />
 
       {/* Table Card */}
       <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
@@ -834,16 +722,24 @@ export const CouponManagement: React.FC<CouponManagementProps> = ({ onNotice }) 
                     </td>
                     <td className="py-3.5 px-4 font-medium text-gray-800">{c.name}</td>
                     <td className="py-3.5 px-4">
-                      <span className="inline-flex items-center text-[#10b981] font-medium">
-                        <span className="w-1.5 h-1.5 rounded-full mr-1.5 bg-[#10b981]"></span>
-                        {c.status}
-                      </span>
+                      {(() => {
+                        const effective = getEffectiveCouponStatus(c);
+                        const color = effective === '可领用' ? 'text-[#10b981]' : effective === '已领完' ? 'text-amber-600' : 'text-gray-400';
+                        const dot = effective === '可领用' ? 'bg-[#10b981]' : effective === '已领完' ? 'bg-amber-500' : 'bg-gray-300';
+                        return (
+                          <span className={`inline-flex items-center font-medium ${color}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${dot}`}></span>
+                            {effective}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="py-3.5 px-4 text-gray-700 font-mono">{c.content}</td>
                     <td className="py-3.5 px-4 text-gray-600">{c.scope}</td>
                     <td className="py-3.5 px-4 text-gray-600">{c.targetUser}</td>
                     <td className="py-3.5 px-4 text-gray-600 font-mono">
                       {c.claimedCount}/{c.totalCount}
+                      <span className="text-gray-400">（{c.totalCount > 0 ? Math.round((c.claimedCount / c.totalCount) * 100) : 0}%）</span>
                     </td>
                     <td className="py-3.5 px-4 text-gray-600 font-mono">{c.publishTime}</td>
                     <td className="py-3.5 px-4 text-right space-x-3">
@@ -889,7 +785,7 @@ export const CouponManagement: React.FC<CouponManagementProps> = ({ onNotice }) 
             共 <span className="font-semibold text-gray-800">{filteredCoupons.length}</span> 条
           </div>
           <div className="flex items-center space-x-2">
-            <span>每页 10 条</span>
+            <span>每页 {pageSize} 条</span>
             <button
               onClick={() => setCurrentPage(1)}
               disabled={currentPage === 1}
