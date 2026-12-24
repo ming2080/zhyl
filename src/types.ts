@@ -250,6 +250,9 @@ export interface CareOrder {
 }
 
 // Alarm event interface
+export type AlarmSeverity = '高危' | '中度' | '一般提醒';
+export type AlarmHandleStatus = '已处置核实' | '护工处理中' | '待确认';
+
 export interface AlarmEvent {
   id: string;
   alarmNo: string;
@@ -258,9 +261,21 @@ export interface AlarmEvent {
   roomLocation: string;
   deviceSource: string;
   triggerTime: string; // 2026-09-18 16:45 down to 2026-09-01
-  severity: '高危' | '中度' | '一般提醒';
-  handleStatus: '已处置核实' | '护工处理中' | '待确认';
+  severity: AlarmSeverity;
+  handleStatus: AlarmHandleStatus;
   handlerStaff: string;
+}
+
+// 安防告警汇总（由筛选后告警列表实时推导）
+export interface AlarmSummary {
+  total: number;
+  high: number;
+  medium: number;
+  reminder: number;
+  resolved: number;
+  handling: number;
+  pending: number;
+  resolvedRate: string;
 }
 
 // Video monitoring camera interface

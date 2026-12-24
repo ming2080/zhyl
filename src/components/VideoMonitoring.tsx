@@ -1,22 +1,17 @@
 import React, { useState, useMemo } from 'react';
-import {
-  Video,
-  AlertTriangle,
-  ShieldCheck,
-  Radio,
-  Search,
-  ArrowUpDown,
-  Filter,
-  Eye,
-  CheckCircle,
-  X,
-  MapPin,
-  Clock,
-  Activity,
-} from 'lucide-react';
+import { AlertTriangle, Radio, ArrowUpDown, Activity } from 'lucide-react';
 import { AlarmEvent } from '../types';
 import { MOCK_ALARM_EVENTS } from '../data/extendedData';
-import { VIDEO_CAMERAS, computeVideoMonitoringStats } from '../data/videoMonitoringData';
+import {
+  VIDEO_CAMERAS,
+  computeVideoMonitoringStats,
+  ALARM_SEVERITY_BADGE_STYLES,
+  ALARM_HANDLE_BADGE_STYLES,
+  getAlarmSummary,
+  getAlarmDateRange,
+} from '../data/videoMonitoringData';
+import { VideoAlarmSummaryStrip } from './VideoAlarmSummaryStrip';
+import { VideoAlarmFilterBar } from './VideoAlarmFilterBar';
 
 interface VideoMonitoringProps {
   onNotice: (msg: string) => void;
@@ -29,6 +24,7 @@ export const VideoMonitoring: React.FC<VideoMonitoringProps> = ({
 }) => {
   const [alarms, setAlarms] = useState<AlarmEvent[]>(MOCK_ALARM_EVENTS);
   const [selectedSeverity, setSelectedSeverity] = useState<string>('all');
+  const [selectedHandleStatus, setSelectedHandleStatus] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCamera, setActiveCamera] = useState<string>('CAM-01');
   const [selectedAlarm, setSelectedAlarm] = useState<AlarmEvent | null>(null);
@@ -40,6 +36,8 @@ export const VideoMonitoring: React.FC<VideoMonitoringProps> = ({
     return alarms
       .filter((alm) => {
         const matchesSeverity = selectedSeverity === 'all' || alm.severity === selectedSeverity;
+        const matchesHandleStatus =
+          selectedHandleStatus === 'all' || alm.handleStatus === selectedHandleStatus;
         const q = searchQuery.trim().toLowerCase();
         const matchesSearch =
           !q ||
@@ -48,10 +46,14 @@ export const VideoMonitoring: React.FC<VideoMonitoringProps> = ({
           alm.elderlyName.toLowerCase().includes(q) ||
           alm.roomLocation.toLowerCase().includes(q);
 
-        return matchesSeverity && matchesSearch;
+        return matchesSeverity && matchesHandleStatus && matchesSearch;
       })
       .sort((a, b) => new Date(b.triggerTime).getTime() - new Date(a.triggerTime).getTime());
-  }, [alarms, searchQuery, selectedSeverity]);
+  }, [alarms, searchQuery, selectedSeverity, selectedHandleStatus]);
+
+  // 汇总与日期区间随筛选/复核联动，均由数据层推导
+  const alarmSummary = useMemo(() => getAlarmSummary(filteredAlarms), [filteredAlarms]);
+  const alarmDateRange = useMemo(() => getAlarmDateRange(filteredAlarms), [filteredAlarms]);
 
   const handleResolveAlarm = (alm: AlarmEvent) => {
     const updated = alarms.map((a) =>
@@ -148,47 +150,33 @@ export const VideoMonitoring: React.FC<VideoMonitoringProps> = ({
               安防与健康告警事件处置记录
             </h2>
             <span className="text-xs text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200 font-medium">
-              共 {filteredAlarms.length} 项告警流水 (2026年9月)
+              共 {filteredAlarms.length} 项告警流水
             </span>
           </div>
 
           <div className="flex items-center space-x-3">
             <div className="hidden md:flex items-center space-x-1.5 text-xs text-emerald-700 bg-emerald-50/80 px-2.5 py-1 rounded-md border border-emerald-200">
               <ArrowUpDown className="w-3 h-3" />
-              <span>按告警触发时间降序 (2026-09-18 至 2026-09-01)</span>
+              <span>按告警触发时间降序 ({alarmDateRange})</span>
             </div>
           </div>
         </div>
 
-        {/* Filter */}
-        <div className="flex flex-wrap items-center gap-4 pt-4 pb-4 text-xs text-gray-600 border-b border-gray-50">
-          <div className="flex items-center space-x-2">
-            <span className="text-gray-500 font-medium">严重程度</span>
-            <select
-              value={selectedSeverity}
-              onChange={(e) => setSelectedSeverity(e.target.value)}
-              className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-gray-700 focus:outline-none focus:border-[#10b981]"
-            >
-              <option value="all">全部级别</option>
-              <option value="高危">高危预警</option>
-              <option value="中度">中度异常</option>
-              <option value="一般提醒">一般提醒</option>
-            </select>
-          </div>
+        <VideoAlarmSummaryStrip summary={alarmSummary} />
 
-          <div className="flex-1 min-w-[220px] flex justify-end">
-            <div className="relative w-full max-w-xs">
-              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜索单号/长者/位置/类型..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#10b981]"
-              />
-            </div>
-          </div>
-        </div>
+        <VideoAlarmFilterBar
+          severity={selectedSeverity}
+          handleStatus={selectedHandleStatus}
+          searchQuery={searchQuery}
+          onSeverityChange={setSelectedSeverity}
+          onHandleStatusChange={setSelectedHandleStatus}
+          onSearchChange={setSearchQuery}
+          onReset={() => {
+            setSelectedSeverity('all');
+            setSelectedHandleStatus('all');
+            setSearchQuery('');
+          }}
+        />
 
         {/* Table */}
         <div className="mt-4 overflow-x-auto border border-gray-100 rounded-xl">
@@ -213,8 +201,6 @@ export const VideoMonitoring: React.FC<VideoMonitoringProps> = ({
             </thead>
             <tbody className="divide-y divide-gray-50">
               {filteredAlarms.map((alm) => {
-                const isYesterday = alm.triggerTime.startsWith('2026-09-18');
-
                 return (
                   <tr key={alm.id} className="hover:bg-gray-50/70 transition-colors">
                     <td className="py-3 px-3.5 font-mono text-gray-500 text-[11px]">
@@ -234,13 +220,7 @@ export const VideoMonitoring: React.FC<VideoMonitoringProps> = ({
 
                     <td className="py-3 px-3.5 text-center">
                       <span
-                        className={`inline-block text-[11px] px-2 py-0.5 rounded border font-medium ${
-                          alm.severity === '高危'
-                            ? 'bg-rose-50 text-rose-700 border-rose-200'
-                            : alm.severity === '中度'
-                            ? 'bg-amber-50 text-amber-700 border-amber-200'
-                            : 'bg-blue-50 text-blue-700 border-blue-200'
-                        }`}
+                        className={`inline-block text-[11px] px-2 py-0.5 rounded border font-medium ${ALARM_SEVERITY_BADGE_STYLES[alm.severity]}`}
                       >
                         {alm.severity}
                       </span>
@@ -260,7 +240,7 @@ export const VideoMonitoring: React.FC<VideoMonitoringProps> = ({
                     </td>
 
                     <td className="py-3 px-3.5 text-center">
-                      <span className="inline-block text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+                      <span className={`inline-block text-[11px] px-2.5 py-0.5 rounded-full border font-medium ${ALARM_HANDLE_BADGE_STYLES[alm.handleStatus]}`}>
                         {alm.handleStatus}
                       </span>
                     </td>
@@ -276,6 +256,13 @@ export const VideoMonitoring: React.FC<VideoMonitoringProps> = ({
                   </tr>
                 );
               })}
+              {filteredAlarms.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="py-10 text-center text-gray-400">
+                    当前筛选条件下暂无告警记录
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
