@@ -1,4 +1,4 @@
-import type { StaffMember, StaffStatusSummary } from '../types';
+import type { StaffFilterState, StaffMember, StaffStatusSummary } from '../types';
 
 // 护工人员库筛选选项（与 StaffMember 类型中的字面量保持一致）
 export const STAFF_SERVICE_TYPES: StaffMember['serviceType'][] = [
@@ -57,4 +57,72 @@ export function getStaffStatusSummary(list: StaffMember[]): StaffStatusSummary {
     totalMonthlyOrders,
     avgSatisfactionRate,
   };
+}
+
+// 最新履约日期的实际边界，由人员数据推导（不再在页面写死日期范围）
+export function getStaffDateBounds(
+  list: StaffMember[],
+): { min: string; max: string } | null {
+  if (list.length === 0) return null;
+  const dates = list.map((s) => s.latestServiceDate).sort();
+  return { min: dates[0], max: dates[dates.length - 1] };
+}
+
+// 默认筛选：类别/状态不限、关键字为空、日期区间覆盖全部履约日期
+export function createDefaultStaffFilter(list: StaffMember[]): StaffFilterState {
+  const bounds = getStaffDateBounds(list);
+  return {
+    serviceType: 'all',
+    status: 'all',
+    query: '',
+    dateFrom: bounds?.min ?? '',
+    dateTo: bounds?.max ?? '',
+  };
+}
+
+// 当前筛选是否偏离默认值（用于显示重置入口）
+export function isStaffFilterActive(
+  filter: StaffFilterState,
+  defaults: StaffFilterState,
+): boolean {
+  return (
+    filter.serviceType !== defaults.serviceType ||
+    filter.status !== defaults.status ||
+    filter.query.trim() !== '' ||
+    filter.dateFrom !== defaults.dateFrom ||
+    filter.dateTo !== defaults.dateTo
+  );
+}
+
+// 按类别/状态/关键字/最新履约日期区间过滤，并按最新履约日期降序排列
+export function filterStaffMembers(
+  list: StaffMember[],
+  filter: StaffFilterState,
+): StaffMember[] {
+  const q = filter.query.trim().toLowerCase();
+  return list
+    .filter((s) => {
+      if (filter.serviceType !== 'all' && s.serviceType !== filter.serviceType) return false;
+      if (filter.status !== 'all' && s.status !== filter.status) return false;
+      if (filter.dateFrom && s.latestServiceDate < filter.dateFrom) return false;
+      if (filter.dateTo && s.latestServiceDate > filter.dateTo) return false;
+      if (
+        q &&
+        !s.name.toLowerCase().includes(q) &&
+        !s.staffNo.toLowerCase().includes(q) &&
+        !s.title.toLowerCase().includes(q) &&
+        !s.certificate.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => b.latestServiceDate.localeCompare(a.latestServiceDate));
+}
+
+// 排序提示文案：日期范围取数据实际边界
+export function getStaffSortRangeLabel(list: StaffMember[]): string {
+  const bounds = getStaffDateBounds(list);
+  if (!bounds) return '按最新履约时间降序';
+  return `按最新履约时间降序 (${bounds.max} 至 ${bounds.min})`;
 }

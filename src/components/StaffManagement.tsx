@@ -1,24 +1,18 @@
 import React, { useState, useMemo } from 'react';
-import {
-  Users2,
-  Search,
-  ArrowUpDown,
-  Star,
-  CheckCircle,
-  Phone,
-  Award,
-  Calendar,
-  X,
-} from 'lucide-react';
-import { StaffMember } from '../types';
+import { ArrowUpDown, Star, Award } from 'lucide-react';
+import { StaffFilterState, StaffMember } from '../types';
 import { MOCK_STAFF_LIST } from '../data/extendedData';
 import {
-  STAFF_SERVICE_TYPES,
-  STAFF_STATUS_OPTIONS,
   STAFF_STATUS_BADGE_STYLES,
-  STAFF_SUMMARY_CARDS,
+  createDefaultStaffFilter,
+  filterStaffMembers,
+  getStaffDateBounds,
+  getStaffSortRangeLabel,
   getStaffStatusSummary,
+  isStaffFilterActive,
 } from '../data/staffData';
+import { StaffFilterBar } from './StaffFilterBar';
+import { StaffSummaryStrip } from './StaffSummaryStrip';
 
 interface StaffManagementProps {
   onNotice: (msg: string) => void;
@@ -30,32 +24,32 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
   subPage,
 }) => {
   const [staffList, setStaffList] = useState<StaffMember[]>(MOCK_STAFF_LIST);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedType, setSelectedType] = useState<string>('all');
-  const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  // 默认筛选的日期区间由人员数据实际边界推导
+  const defaultFilter = useMemo(() => createDefaultStaffFilter(MOCK_STAFF_LIST), []);
+  const [filter, setFilter] = useState<StaffFilterState>(defaultFilter);
 
-  const staffSummary = useMemo(
-    () => getStaffStatusSummary(staffList),
-    [staffList]
+  const dateBounds = useMemo(() => getStaffDateBounds(staffList), [staffList]);
+  const sortRangeLabel = useMemo(() => getStaffSortRangeLabel(staffList), [staffList]);
+  const filterActive = isStaffFilterActive(filter, defaultFilter);
+
+  const filteredStaff = useMemo(
+    () => filterStaffMembers(staffList, filter),
+    [staffList, filter]
   );
 
-  const filteredStaff = useMemo(() => {
-    return staffList
-      .filter((s) => {
-        const matchesType = selectedType === 'all' || s.serviceType === selectedType;
-        const matchesStatus = selectedStatus === 'all' || s.status === selectedStatus;
-        const q = searchQuery.trim().toLowerCase();
-        const matchesSearch =
-          !q ||
-          s.name.toLowerCase().includes(q) ||
-          s.staffNo.toLowerCase().includes(q) ||
-          s.title.toLowerCase().includes(q) ||
-          s.certificate.toLowerCase().includes(q);
+  // 汇总口径为当前筛选结果，筛选或切换状态后随之联动
+  const staffSummary = useMemo(
+    () => getStaffStatusSummary(filteredStaff),
+    [filteredStaff]
+  );
 
-        return matchesType && matchesStatus && matchesSearch;
-      })
-      .sort((a, b) => new Date(b.latestServiceDate).getTime() - new Date(a.latestServiceDate).getTime());
-  }, [staffList, searchQuery, selectedType, selectedStatus]);
+  const handleFilterChange = (patch: Partial<StaffFilterState>) =>
+    setFilter((prev) => ({ ...prev, ...patch }));
+
+  const handleResetFilter = () => {
+    setFilter(defaultFilter);
+    onNotice('已重置护工人员库筛选条件');
+  };
 
   const handleToggleStatus = (staff: StaffMember) => {
     const nextStatus =
@@ -83,93 +77,33 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
               {subPage === 'staff_schedule' ? '护工排班考勤与在岗调度' : '护工照护 - 专业服务人员库'}
             </h1>
             <span className="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 font-medium">
-              在册人员 {filteredStaff.length} 名
+              当前筛选 {filteredStaff.length} / 在册 {staffList.length} 名
             </span>
           </div>
 
           <div className="flex items-center space-x-3">
             <div className="hidden md:flex items-center space-x-1.5 text-xs text-emerald-700 bg-emerald-50/80 px-2.5 py-1 rounded-md border border-emerald-200">
               <ArrowUpDown className="w-3 h-3" />
-              <span>按最新履约时间降序 (2026-09-18 至 2026-09-01)</span>
+              <span>{sortRangeLabel}</span>
             </div>
           </div>
         </div>
 
-        {/* Summary Strip: driven by the staff data layer, updates live when a status is toggled */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-5">
-          {STAFF_SUMMARY_CARDS.map((card) => (
-            <div
-              key={card.key}
-              className="bg-gray-50/80 border border-gray-100 rounded-lg px-3.5 py-3"
-            >
-              <div className="text-[11px] text-gray-500">{card.label}</div>
-              <div className="text-lg font-bold text-gray-800 mt-0.5">
-                {staffSummary[card.key]}
-                {card.suffix && (
-                  <span className="text-xs font-medium text-gray-500 ml-0.5">
-                    {card.suffix}
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+        {/* Summary Strip: 口径为当前筛选结果，随筛选与状态切换联动 */}
+        <StaffSummaryStrip
+          summary={staffSummary}
+          totalCount={staffList.length}
+          isFiltered={filterActive}
+        />
 
-        {/* Filter Row */}
-        <div className="flex flex-wrap items-center gap-4 pt-5 pb-5 text-xs text-gray-600 border-b border-gray-50">
-          <div className="flex items-center space-x-2">
-            <span className="text-gray-500 font-medium">服务类别</span>
-            <select
-              value={selectedType}
-              onChange={(e) => setSelectedType(e.target.value)}
-              className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-gray-700 focus:outline-none focus:border-[#10b981]"
-            >
-              <option value="all">全部类别</option>
-              {STAFF_SERVICE_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <span className="text-gray-500 font-medium">在岗状态</span>
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-gray-700 focus:outline-none focus:border-[#10b981]"
-            >
-              <option value="all">全部状态</option>
-              {STAFF_STATUS_OPTIONS.map((status) => (
-                <option key={status} value={status}>
-                  {status}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex-1 min-w-[220px] flex justify-end">
-            <div className="relative w-full max-w-xs">
-              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜索护工姓名/工号/职称/证书..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#10b981]"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+        {/* Filter Row: 类别/状态/最新履约日期区间/关键字 */}
+        <StaffFilterBar
+          filter={filter}
+          dateBounds={dateBounds}
+          isActive={filterActive}
+          onChange={handleFilterChange}
+          onReset={handleResetFilter}
+        />
 
         {/* Staff Table */}
         <div className="mt-4 overflow-x-auto border border-gray-100 rounded-xl">
@@ -193,9 +127,14 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
+              {filteredStaff.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="py-10 text-center text-gray-400">
+                    当前筛选条件下暂无护工人员，可调整类别、状态或最新履约日期区间后重试
+                  </td>
+                </tr>
+              )}
               {filteredStaff.map((staff) => {
-                const isYesterday = staff.latestServiceDate === '2026-09-18';
-
                 return (
                   <tr key={staff.id} className="hover:bg-gray-50/70 transition-colors">
                     <td className="py-3 px-3.5 font-mono text-gray-500 text-[11px]">

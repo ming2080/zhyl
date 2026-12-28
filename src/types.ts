@@ -218,6 +218,15 @@ export interface StaffMember {
   certificate: string;
 }
 
+// 护工人员库筛选状态：类别/状态为 'all' 表示不限，日期为最新履约日期区间（含边界）
+export interface StaffFilterState {
+  serviceType: 'all' | StaffMember['serviceType'];
+  status: 'all' | StaffMember['status'];
+  query: string;
+  dateFrom: string;
+  dateTo: string;
+}
+
 // Staff status summary interface
 export interface StaffStatusSummary {
   total: number;
