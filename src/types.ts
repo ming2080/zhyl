@@ -162,6 +162,28 @@ export interface TopStaffItem {
 
 export type AppointmentStatus = '已完成' | '服务中' | '待服务';
 
+export type AppointmentCategory = '康复理疗' | '家政护理' | '上门体检';
+
+// 预约看板筛选状态：日期口径、服务人员、类别、状态与关键字
+export interface AppointmentFilterState {
+  selectedDate: string;
+  dateScope: 'all' | 'specific';
+  staff: string;
+  category: string;
+  status: string;
+  query: string;
+}
+
+// 预约看板汇总：工单总数、各状态单数、覆盖长者与指派人员数
+export interface AppointmentSummary {
+  total: number;
+  pending: number;
+  serving: number;
+  completed: number;
+  elderCount: number;
+  staffCount: number;
+}
+
 export interface AppointmentItem {
   id: string;
   orderNo?: string;
@@ -174,7 +196,7 @@ export interface AppointmentItem {
   staffName: string;
   staffAvatar?: string;
   status: AppointmentStatus;
-  category: '康复理疗' | '家政护理' | '上门体检';
+  category: AppointmentCategory;
   date: string;
   phone?: string;
   address?: string;

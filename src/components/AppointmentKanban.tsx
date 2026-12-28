@@ -1,7 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import {
-  Calendar as CalendarIcon,
-  ChevronDown,
   Clock,
   User,
   Phone,
@@ -11,14 +9,38 @@ import {
   Plus,
   LayoutGrid,
   Table as TableIcon,
-  Search,
   ArrowUpDown,
-  CheckCircle2,
-  AlertCircle,
   Filter,
 } from 'lucide-react';
-import { AppointmentItem, AppointmentStatus } from '../types';
+import {
+  AppointmentCategory,
+  AppointmentFilterState,
+  AppointmentItem,
+  AppointmentStatus,
+} from '../types';
 import { INITIAL_APPOINTMENTS } from '../data/mockData';
+import {
+  APPOINTMENT_CATEGORY_BADGE_STYLES,
+  APPOINTMENT_CATEGORY_OPTIONS,
+  APPOINTMENT_DEFAULT_USER_AVATAR,
+  APPOINTMENT_NEXT_STATUS,
+  APPOINTMENT_STAFF_OPTIONS,
+  APPOINTMENT_STATUS_STYLES,
+  APPOINTMENT_TIME_SLOTS,
+  filterAppointments,
+  getAppointmentDateBounds,
+  getAppointmentDateRange,
+  getAppointmentDateRangeLabel,
+  getAppointmentLongRangeLabel,
+  getAppointmentSortRangeLabel,
+  getAppointmentStaffAvatar,
+  getAppointmentSummary,
+  getDefaultAppointmentDate,
+  isAppointmentFilterActive,
+  sortAppointmentsDesc,
+} from '../data/appointmentData';
+import { AppointmentFilterBar } from './AppointmentFilterBar';
+import { AppointmentSummaryStrip } from './AppointmentSummaryStrip';
 
 interface AppointmentKanbanProps {
   onNotice: (msg: string) => void;
@@ -30,8 +52,9 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
   // View mode: kanban or table
   const [viewMode, setViewMode] = useState<'kanban' | 'table'>('kanban');
 
-  // Date selection: 2026-09-01 至 2026-09-18
-  const [selectedDate, setSelectedDate] = useState<string>('2026-09-18');
+  // Date selection: 默认选中工单数据中最新一天，日期范围由数据边界推导
+  const defaultDate = getDefaultAppointmentDate(INITIAL_APPOINTMENTS);
+  const [selectedDate, setSelectedDate] = useState<string>(defaultDate);
   const [selectedStaff, setSelectedStaff] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
@@ -40,116 +63,53 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
 
   const [appointments, setAppointments] = useState<AppointmentItem[]>(INITIAL_APPOINTMENTS);
   const [selectedAppointment, setSelectedAppointment] = useState<AppointmentItem | null>(null);
-  const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
 
   // New appointment form state
   const [newTitle, setNewTitle] = useState('适老化居家跌倒风险评估与巡检');
-  const [newDate, setNewDate] = useState('2026-09-18');
+  const [newDate, setNewDate] = useState(defaultDate);
   const [newHour, setNewHour] = useState(11);
   const [newTimeRange, setNewTimeRange] = useState('11:00-12:00');
-  const [newCategory, setNewCategory] = useState<'康复理疗' | '家政护理' | '上门体检'>('家政护理');
-  const [newStaff, setNewStaff] = useState('王小倩');
+  const [newCategory, setNewCategory] = useState<AppointmentCategory>(APPOINTMENT_CATEGORY_OPTIONS[0]);
+  const [newStaff, setNewStaff] = useState(APPOINTMENT_STAFF_OPTIONS[0].name);
   const [newUserName, setNewUserName] = useState('高素琴');
   const [newUserAge, setNewUserAge] = useState(82);
   const [newUserPhone, setNewUserPhone] = useState('138****6699');
   const [newUserAddress, setNewUserAddress] = useState('康乐家园 3栋 1单元 502室');
   const [newNotes, setNewNotes] = useState('老人独居有骨质疏松史，重点排查卫生间和卧室夜行照明防滑。');
 
-  // Staff avatar lookup
-  const staffAvatarMap: Record<string, string> = {
-    '王小倩': 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=120&q=80',
-    '李建国': 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=120&q=80',
-    '张玉婷': 'https://images.unsplash.com/photo-1594824813576-2612a2082260?auto=format&fit=crop&w=120&q=80',
-    '陈秀英': 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=120&q=80',
-    '赵立峰': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&q=80',
+  // 筛选状态汇总为数据层口径，过滤与降序排序由数据层统一处理
+  const filterState: AppointmentFilterState = {
+    selectedDate,
+    dateScope: dateFilterScope,
+    staff: selectedStaff,
+    category: selectedCategory,
+    status: selectedStatus,
+    query: searchQuery,
   };
 
-  // Filtered and strictly sorted appointments (descending by date and hour)
-  const filteredAppointments = useMemo(() => {
-    return appointments
-      .filter((apt) => {
-        // In kanban view, we only show selectedDate. In table view, depend on dateFilterScope
-        if (viewMode === 'kanban') {
-          if (apt.date !== selectedDate) return false;
-        } else {
-          if (dateFilterScope === 'specific' && apt.date !== selectedDate) return false;
-        }
+  const filteredAppointments = useMemo(
+    () => filterAppointments(appointments, filterState, viewMode),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [appointments, viewMode, selectedDate, dateFilterScope, selectedStaff, selectedCategory, selectedStatus, searchQuery],
+  );
 
-        const matchesStaff = selectedStaff === 'all' || apt.staffName === selectedStaff;
-        const matchesCategory = selectedCategory === 'all' || apt.category === selectedCategory;
-        const matchesStatus = selectedStatus === 'all' || apt.status === selectedStatus;
-
-        const q = searchQuery.trim().toLowerCase();
-        const matchesSearch =
-          !q ||
-          apt.title.toLowerCase().includes(q) ||
-          apt.userName.toLowerCase().includes(q) ||
-          (apt.orderNo && apt.orderNo.toLowerCase().includes(q)) ||
-          (apt.address && apt.address.toLowerCase().includes(q)) ||
-          apt.staffName.toLowerCase().includes(q);
-
-        return matchesStaff && matchesCategory && matchesStatus && matchesSearch;
-      })
-      .sort((a, b) => {
-        // Strict descending sort by timestamp
-        const timeA = new Date(`${a.date}T${String(a.startHour).padStart(2, '0')}:00:00`).getTime();
-        const timeB = new Date(`${b.date}T${String(b.startHour).padStart(2, '0')}:00:00`).getTime();
-        return timeB - timeA;
-      });
-  }, [
-    appointments,
-    viewMode,
-    selectedDate,
-    selectedStaff,
-    selectedCategory,
-    selectedStatus,
-    searchQuery,
-    dateFilterScope,
-  ]);
-
-  const timeSlots = [9, 10, 11, 12, 13, 14, 15, 16];
+  // 汇总条随当前筛选结果联动，口径说明按视图与筛选状态推导
+  const summary = getAppointmentSummary(filteredAppointments);
+  const summaryNote = isAppointmentFilterActive(filterState, viewMode, defaultDate)
+    ? `汇总为当前筛选结果（${summary.total} 单），全部排班共 ${appointments.length} 单`
+    : viewMode === 'kanban'
+      ? `汇总为 ${selectedDate} 当日排班（${summary.total} 单），全部排班共 ${appointments.length} 单，筛选后随结果联动`
+      : `汇总为全部排班工单（${appointments.length} 单），筛选后随结果联动`;
 
   const getAppointmentsForHour = (hour: number) => {
     return filteredAppointments.filter((apt) => apt.startHour === hour);
   };
 
-  const getStatusStyle = (status: string) => {
-    switch (status) {
-      case '已完成':
-        return {
-          topBorder: 'border-t-[3px] border-[#fbbf24]',
-          statusColor: 'text-[#f59e0b]',
-          badgeBg: 'bg-amber-50 text-amber-700 border-amber-200',
-        };
-      case '服务中':
-        return {
-          topBorder: 'border-t-[3px] border-[#2dd4bf]',
-          statusColor: 'text-[#10b981]',
-          badgeBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-        };
-      case '待服务':
-      default:
-        return {
-          topBorder: 'border-t-[3px] border-[#f87171]',
-          statusColor: 'text-[#f87171]',
-          badgeBg: 'bg-rose-50 text-rose-600 border-rose-200',
-        };
-    }
-  };
+  const getStatusStyle = (status: AppointmentStatus) => APPOINTMENT_STATUS_STYLES[status];
 
-  const getCategoryBadge = (cat: string) => {
-    switch (cat) {
-      case '康复理疗':
-        return 'bg-blue-50 text-blue-700 border-blue-200';
-      case '家政护理':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      case '上门体检':
-        return 'bg-purple-50 text-purple-700 border-purple-200';
-      default:
-        return 'bg-gray-50 text-gray-700 border-gray-200';
-    }
-  };
+  const getCategoryBadge = (cat: AppointmentCategory) =>
+    APPOINTMENT_CATEGORY_BADGE_STYLES[cat];
 
   const handleAddAppointment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,10 +126,8 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
       userName: newUserName,
       userAge: Number(newUserAge) || 80,
       staffName: newStaff,
-      userAvatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=80&q=80',
-      staffAvatar:
-        staffAvatarMap[newStaff] ||
-        'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=80&q=80',
+      userAvatar: APPOINTMENT_DEFAULT_USER_AVATAR,
+      staffAvatar: getAppointmentStaffAvatar(newStaff),
       status: '待服务',
       category: newCategory,
       date: newDate,
@@ -179,11 +137,7 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
     };
 
     // Keep sorted descending by time
-    const updated = [newApt, ...appointments].sort((a, b) => {
-      const timeA = new Date(`${a.date}T${String(a.startHour).padStart(2, '0')}:00:00`).getTime();
-      const timeB = new Date(`${b.date}T${String(b.startHour).padStart(2, '0')}:00:00`).getTime();
-      return timeB - timeA;
-    });
+    const updated = sortAppointmentsDesc([newApt, ...appointments]);
 
     setAppointments(updated);
     setShowAddModal(false);
@@ -191,12 +145,7 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
   };
 
   const handleToggleStatus = (aptToUpdate: AppointmentItem) => {
-    const nextStatus: AppointmentStatus =
-      aptToUpdate.status === '待服务'
-        ? '服务中'
-        : aptToUpdate.status === '服务中'
-        ? '已完成'
-        : '待服务';
+    const nextStatus: AppointmentStatus = APPOINTMENT_NEXT_STATUS[aptToUpdate.status];
 
     const updated = appointments.map((a) =>
       a.id === aptToUpdate.id ? { ...a, status: nextStatus } : a
@@ -253,7 +202,7 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
             {/* Sort order badge indicator */}
             <div className="hidden md:flex items-center space-x-1.5 text-xs text-emerald-700 bg-emerald-50/80 px-2.5 py-1 rounded-md border border-emerald-200">
               <ArrowUpDown className="w-3 h-3" />
-              <span>按服务时间降序 (2026-09-18 至 2026-09-01)</span>
+              <span>{getAppointmentSortRangeLabel(appointments)}</span>
             </div>
 
             <button
@@ -268,183 +217,42 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
         </div>
 
         {/* Filter Controls Row */}
-        <div className="flex flex-wrap items-center gap-4 pt-5 pb-5 text-xs text-gray-600 border-b border-gray-50">
-          {/* Select Date */}
-          <div className="flex items-center space-x-2 relative">
-            <span className="text-gray-500 font-medium whitespace-nowrap">选择日期</span>
-            <div
-              id="date-picker-trigger"
-              onClick={() => setShowDatePicker(!showDatePicker)}
-              className="flex items-center justify-between w-44 px-3.5 py-2 bg-white border border-gray-200 rounded-lg cursor-pointer hover:border-[#10b981] transition-colors shadow-2xs"
-            >
-              <span className="font-mono text-gray-800">
-                {dateFilterScope === 'all' && viewMode === 'table'
-                  ? '全部 (9月1日-18日)'
-                  : `${selectedDate}`}
-              </span>
-              <CalendarIcon className="w-4 h-4 text-gray-400 shrink-0" />
-            </div>
+        <AppointmentFilterBar
+          viewMode={viewMode}
+          appointments={appointments}
+          selectedDate={selectedDate}
+          dateFilterScope={dateFilterScope}
+          selectedStaff={selectedStaff}
+          selectedCategory={selectedCategory}
+          selectedStatus={selectedStatus}
+          searchQuery={searchQuery}
+          onSelectDate={(dateStr) => {
+            setSelectedDate(dateStr);
+            setDateFilterScope('specific');
+            onNotice(`已切换日期至: ${dateStr}`);
+          }}
+          onShowAllDates={() => {
+            setDateFilterScope('all');
+            onNotice(
+              `已切换为显示全部日期 ${getAppointmentDateRangeLabel(appointments)} (降序排列)`,
+            );
+          }}
+          onStaffChange={(staff) => {
+            setSelectedStaff(staff);
+            onNotice(staff === 'all' ? '筛选：全部服务人员' : `筛选服务人员：${staff}`);
+          }}
+          onCategoryChange={(category) => {
+            setSelectedCategory(category);
+            onNotice(
+              category === 'all' ? '筛选：全部服务类型' : `筛选服务类型：${category}`,
+            );
+          }}
+          onStatusChange={setSelectedStatus}
+          onSearchChange={setSearchQuery}
+        />
 
-            {/* Date Picker Popover restricted to 2026-09-01 to 2026-09-18 */}
-            {showDatePicker && (
-              <div className="absolute top-11 left-0 w-72 bg-white rounded-xl shadow-xl border border-gray-100 p-3 z-50 animate-in fade-in">
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-gray-100 font-semibold text-gray-800 text-xs">
-                  <span>2026年9月</span>
-                  <button
-                    onClick={() => setShowDatePicker(false)}
-                    className="text-gray-400 hover:text-gray-600"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <div className="text-[11px] text-gray-400 mb-2">
-                  系统范围：2026-09-01 至 2026-09-18
-                </div>
-
-                {viewMode === 'table' && (
-                  <button
-                    onClick={() => {
-                      setDateFilterScope('all');
-                      setShowDatePicker(false);
-                      onNotice('已切换为显示 2026年9月全部日期 (降序排列)');
-                    }}
-                    className={`w-full mb-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
-                      dateFilterScope === 'all'
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-                    }`}
-                  >
-                    查看全部日期 (2026-09-01 至 2026-09-18)
-                  </button>
-                )}
-
-                <div className="grid grid-cols-6 gap-1 text-center">
-                  {Array.from({ length: 18 }, (_, i) => {
-                    const dayNum = i + 1;
-                    const dateStr = `2026-09-${dayNum < 10 ? '0' + dayNum : dayNum}`;
-                    const isSelected = dateFilterScope === 'specific' && selectedDate === dateStr;
-
-                    return (
-                      <button
-                        key={dayNum}
-                        onClick={() => {
-                          setSelectedDate(dateStr);
-                          setDateFilterScope('specific');
-                          setShowDatePicker(false);
-                          onNotice(`已切换日期至: ${dateStr}`);
-                        }}
-                        className={`py-1.5 rounded text-xs transition-colors ${
-                          isSelected
-                            ? 'bg-[#10b981] text-white font-bold'
-                            : 'hover:bg-gray-100 text-gray-700'
-                        }`}
-                      >
-                        {dayNum}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Select Staff */}
-          <div className="flex items-center space-x-2">
-            <span className="text-gray-500 font-medium whitespace-nowrap">服务人员</span>
-            <div className="relative">
-              <select
-                id="select-staff"
-                value={selectedStaff}
-                onChange={(e) => {
-                  setSelectedStaff(e.target.value);
-                  onNotice(
-                    e.target.value === 'all'
-                      ? '筛选：全部服务人员'
-                      : `筛选服务人员：${e.target.value}`
-                  );
-                }}
-                className="appearance-none w-44 px-3.5 py-2 bg-white border border-gray-200 rounded-lg text-gray-700 focus:outline-none focus:border-[#10b981] shadow-2xs pr-8 cursor-pointer"
-              >
-                <option value="all">请选择 (全部)</option>
-                <option value="王小倩">王小倩 (高级家政护工)</option>
-                <option value="李建国">李建国 (康复理疗主管)</option>
-                <option value="张玉婷">张玉婷 (主管护师)</option>
-                <option value="陈秀英">陈秀英 (资深养老护理员)</option>
-                <option value="赵立峰">赵立峰 (适老助安技师)</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-          </div>
-
-          {/* Select Service Type */}
-          <div className="flex items-center space-x-2">
-            <span className="text-gray-500 font-medium whitespace-nowrap">服务类型</span>
-            <div className="relative">
-              <select
-                id="select-category"
-                value={selectedCategory}
-                onChange={(e) => {
-                  setSelectedCategory(e.target.value);
-                  onNotice(
-                    e.target.value === 'all'
-                      ? '筛选：全部服务类型'
-                      : `筛选服务类型：${e.target.value}`
-                  );
-                }}
-                className="appearance-none w-40 px-3.5 py-2 bg-white border border-gray-200 rounded-lg text-gray-700 focus:outline-none focus:border-[#10b981] shadow-2xs pr-8 cursor-pointer"
-              >
-                <option value="all">请选择 (全部)</option>
-                <option value="家政护理">家政护理</option>
-                <option value="康复理疗">康复理疗</option>
-                <option value="上门体检">上门体检</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-          </div>
-
-          {/* Select Status */}
-          <div className="flex items-center space-x-2">
-            <span className="text-gray-500 font-medium whitespace-nowrap">状态</span>
-            <div className="relative">
-              <select
-                id="select-status"
-                value={selectedStatus}
-                onChange={(e) => {
-                  setSelectedStatus(e.target.value);
-                }}
-                className="appearance-none w-32 px-3 py-2 bg-white border border-gray-200 rounded-lg text-gray-700 focus:outline-none focus:border-[#10b981] shadow-2xs pr-8 cursor-pointer"
-              >
-                <option value="all">全部状态</option>
-                <option value="待服务">待服务</option>
-                <option value="服务中">服务中</option>
-                <option value="已完成">已完成</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-          </div>
-
-          {/* Search box (particularly useful for table view) */}
-          <div className="flex-1 min-w-[200px] flex items-center justify-end">
-            <div className="relative w-full max-w-xs">
-              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜索长者/服务项/工单号/地址..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#10b981]"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+        {/* Summary Strip: 随当前筛选结果联动 */}
+        <AppointmentSummaryStrip summary={summary} note={summaryNote} />
 
         {/* VIEW MODE 1: KANBAN BOARD */}
         {viewMode === 'kanban' && (
@@ -454,7 +262,7 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
               <span>共找到 {filteredAppointments.length} 项排班工单</span>
             </div>
 
-            {timeSlots.map((hour) => {
+            {APPOINTMENT_TIME_SLOTS.map((hour) => {
               const slotAppointments = getAppointmentsForHour(hour);
 
               return (
@@ -555,7 +363,7 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
                 <Filter className="w-3.5 h-3.5 text-emerald-600" />
                 <span>
                   共筛选出 <strong className="text-emerald-700">{filteredAppointments.length}</strong> 条服务记录
-                  （2026年9月18日 至 2026年9月1日，表格每条数据均真实唯一，严格按时间降序排列）
+                  （{getAppointmentLongRangeLabel(appointments)}，表格每条数据均真实唯一，严格按时间降序排列）
                 </span>
               </div>
               <div className="text-[11px] text-gray-400">
@@ -835,12 +643,7 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
                 onClick={() => handleToggleStatus(selectedAppointment)}
                 className="px-3.5 py-1.5 bg-[#10b981] hover:bg-[#059669] text-white rounded-lg font-medium transition-colors"
               >
-                流转状态至:{' '}
-                {selectedAppointment.status === '待服务'
-                  ? '服务中'
-                  : selectedAppointment.status === '服务中'
-                  ? '已完成'
-                  : '待服务'}
+                流转状态至: {APPOINTMENT_NEXT_STATUS[selectedAppointment.status]}
               </button>
 
               <button
@@ -865,7 +668,13 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
               <div className="flex items-center space-x-2">
                 <span className="w-2 h-4 bg-[#10b981] rounded-full"></span>
                 <span className="text-sm font-bold text-gray-800">
-                  新建预约工单 (2026年9月)
+                  新建预约工单
+                  {(() => {
+                    const bounds = getAppointmentDateBounds(appointments);
+                    return bounds
+                      ? ` (${bounds.max.split('-')[0]}年${Number(bounds.max.split('-')[1])}月)`
+                      : '';
+                  })()}
                 </span>
               </div>
               <button
@@ -922,22 +731,18 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-gray-500 font-medium mb-1">
-                    预约日期 (2026-09-01 至 2026-09-18)
+                    预约日期 ({getAppointmentDateRangeLabel(appointments)})
                   </label>
                   <select
                     value={newDate}
                     onChange={(e) => setNewDate(e.target.value)}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-[#10b981]"
                   >
-                    {Array.from({ length: 18 }, (_, i) => {
-                      const day = 18 - i; // descending from 18 to 1
-                      const d = `2026-09-${day < 10 ? '0' + day : day}`;
-                      return (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      );
-                    })}
+                    {[...getAppointmentDateRange(appointments)].reverse().map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -954,7 +759,7 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
                     }}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-[#10b981]"
                   >
-                    {[9, 10, 11, 12, 13, 14, 15, 16].map((h) => (
+                    {APPOINTMENT_TIME_SLOTS.map((h) => (
                       <option key={h} value={h}>
                         {h}:00 - {h + 1}:00
                       </option>
@@ -971,15 +776,15 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
                   <select
                     value={newCategory}
                     onChange={(e) =>
-                      setNewCategory(
-                        e.target.value as '康复理疗' | '家政护理' | '上门体检'
-                      )
+                      setNewCategory(e.target.value as AppointmentCategory)
                     }
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-[#10b981]"
                   >
-                    <option value="家政护理">家政护理</option>
-                    <option value="康复理疗">康复理疗</option>
-                    <option value="上门体检">上门体检</option>
+                    {APPOINTMENT_CATEGORY_OPTIONS.map((category) => (
+                      <option key={category} value={category}>
+                        {category}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -992,11 +797,11 @@ export const AppointmentKanban: React.FC<AppointmentKanbanProps> = ({
                     onChange={(e) => setNewStaff(e.target.value)}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-[#10b981]"
                   >
-                    <option value="王小倩">王小倩 (高级家政护工)</option>
-                    <option value="李建国">李建国 (康复理疗主管)</option>
-                    <option value="张玉婷">张玉婷 (主管护师)</option>
-                    <option value="陈秀英">陈秀英 (资深养老护理员)</option>
-                    <option value="赵立峰">赵立峰 (适老助安技师)</option>
+                    {APPOINTMENT_STAFF_OPTIONS.map((staff) => (
+                      <option key={staff.name} value={staff.name}>
+                        {staff.name} ({staff.title})
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
