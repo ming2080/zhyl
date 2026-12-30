@@ -160,6 +160,32 @@ export interface TopStaffItem {
   workOrderCount: number;
 }
 
+// 工作台汇总：数值全部由趋势、标签与排行明细推导，不在页面写死
+export interface WorkbenchSummary {
+  trendTotal: number;
+  trendPeak: number;
+  trendAverage: number;
+  tagTotal: number;
+  topProductOrders: number;
+  topStaffOrders: number;
+}
+
+// 工作台服务占比环图分段：弧长与偏移由占比推导
+export interface WorkbenchDonutSegment {
+  name: string;
+  ratio: number;
+  color: string;
+  dashArray: string;
+  dashOffset: number;
+}
+
+// 工作台趋势图纵轴：上下限与刻度由数据极值推导
+export interface WorkbenchTrendAxis {
+  min: number;
+  max: number;
+  ticks: number[];
+}
+
 export type AppointmentStatus = '已完成' | '服务中' | '待服务';
 
 export type AppointmentCategory = '康复理疗' | '家政护理' | '上门体检';

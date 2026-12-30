@@ -21,6 +21,18 @@ import {
 } from '../data/mockData';
 
 import { ActivePage } from '../types';
+import {
+  WORKBENCH_KPI_BARS,
+  WORKBENCH_QUICK_ROUTES,
+  WORKBENCH_TREND_CHART,
+  getWorkbenchDefaultTrendIndex,
+  getWorkbenchSummary,
+  getWorkbenchTagBarWidth,
+  getWorkbenchTrendAxis,
+  getWorkbenchTrendPeriod,
+} from '../data/workbenchData';
+import { WorkbenchSummaryStrip } from './WorkbenchSummaryStrip';
+import { WorkbenchDonutChart } from './WorkbenchDonutChart';
 
 interface WorkbenchProps {
   onNotice: (msg: string) => void;
@@ -33,8 +45,12 @@ export const Workbench: React.FC<WorkbenchProps> = ({
   onNavigateToAppointment,
   onNavigateToPage,
 }) => {
-  // Tooltip date for the user trend chart; default to 2026-09-12 (which shows 1520 in screenshot) or hovered index
-  const [hoveredPointIndex, setHoveredPointIndex] = useState<number>(3);
+  // 趋势图默认高亮周期内最低点，由数据推导；悬停后随鼠标切换
+  const [hoveredPointIndex, setHoveredPointIndex] = useState<number>(
+    getWorkbenchDefaultTrendIndex(),
+  );
+  const trendPeriod = getWorkbenchTrendPeriod();
+  const workbenchSummary = getWorkbenchSummary();
 
   // Icon map for Quick Entrance items
   const getQuickIcon = (iconName: string) => {
@@ -61,16 +77,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
   };
 
   const handleQuickEntranceClick = (itemTitle: string) => {
-    const routeMap: Record<string, ActivePage> = {
-      '用户列表': 'user_list',
-      '报告管理': 'user_reports',
-      '会话': 'msg_chat',
-      '全部订单': 'trade_all_orders',
-      '工单管理': 'service_work_orders',
-      '审核管理': 'service_staff_audit',
-      '售后管理': 'trade_after_sales',
-      '动态管理': 'ops_life_dynamics',
-    };
+    const routeMap = WORKBENCH_QUICK_ROUTES;
 
     if (routeMap[itemTitle] && onNavigateToPage) {
       onNotice(`正在跳转至【${itemTitle}】页面...`);
@@ -85,20 +92,21 @@ export const Workbench: React.FC<WorkbenchProps> = ({
         return;
       }
     }
-    onNotice(`快捷入口：${itemTitle}（已汇总2026年9月数据）`);
+    onNotice(`快捷入口：${itemTitle}（统计周期 ${trendPeriod}）`);
   };
 
-  // Coordinates for the trend chart
-  const chartWidth = 960;
-  const chartHeight = 220;
-  const paddingX = 60;
-  const paddingTop = 25;
-  const paddingBottom = 40;
+  // 趋势图坐标：画布尺寸取数据层配置，纵轴范围与刻度由数据极值推导
+  const {
+    width: chartWidth,
+    height: chartHeight,
+    paddingX,
+    paddingTop,
+    paddingBottom,
+  } = WORKBENCH_TREND_CHART;
   const plotWidth = chartWidth - paddingX * 2;
   const plotHeight = chartHeight - paddingTop - paddingBottom;
 
-  const minY = 1500;
-  const maxY = 3500;
+  const { min: minY, max: maxY, ticks: axisTicks } = getWorkbenchTrendAxis();
 
   const points = USER_TREND_DATA.map((d, index) => {
     const x = paddingX + (index / (USER_TREND_DATA.length - 1)) * plotWidth;
@@ -132,7 +140,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
     paddingTop + plotHeight
   } L ${points[0].x} ${paddingTop + plotHeight} Z`;
 
-  const activePoint = points[hoveredPointIndex] || points[3];
+  const activePoint = points[hoveredPointIndex] || points[getWorkbenchDefaultTrendIndex()];
 
   return (
     <div className="p-6 space-y-6 max-w-[1600px] mx-auto">
@@ -196,13 +204,14 @@ export const Workbench: React.FC<WorkbenchProps> = ({
                 </svg>
               )}
 
-              {kpi.type === 'yellow-bar' && (
+              {(kpi.type === 'yellow-bar' || kpi.type === 'purple-bar') && (
                 <div className="flex items-end justify-between w-full h-10 space-x-1.5 px-2">
-                  <div className="w-2.5 h-6 bg-[#fed7aa] rounded-t-sm"></div>
-                  <div className="w-2.5 h-10 bg-[#f59e0b] rounded-t-sm"></div>
-                  <div className="w-2.5 h-8 bg-[#fbbf24] rounded-t-sm"></div>
-                  <div className="w-2.5 h-5 bg-[#fde68a] rounded-t-sm"></div>
-                  <div className="w-2.5 h-4 bg-[#fef3c7] rounded-t-sm"></div>
+                  {WORKBENCH_KPI_BARS[kpi.type].map((bar, barIndex) => (
+                    <div
+                      key={barIndex}
+                      className={`w-2.5 ${bar.heightClass} ${bar.colorClass} rounded-t-sm`}
+                    ></div>
+                  ))}
                 </div>
               )}
 
@@ -228,19 +237,12 @@ export const Workbench: React.FC<WorkbenchProps> = ({
                 </svg>
               )}
 
-              {kpi.type === 'purple-bar' && (
-                <div className="flex items-end justify-between w-full h-10 space-x-1.5 px-2">
-                  <div className="w-2.5 h-3 bg-[#e0e7ff] rounded-t-sm"></div>
-                  <div className="w-2.5 h-5 bg-[#c7d2fe] rounded-t-sm"></div>
-                  <div className="w-2.5 h-7 bg-[#a5b4fc] rounded-t-sm"></div>
-                  <div className="w-2.5 h-10 bg-[#6366f1] rounded-t-sm"></div>
-                  <div className="w-2.5 h-9 bg-[#818cf8] rounded-t-sm"></div>
-                </div>
-              )}
             </div>
           </div>
         ))}
       </div>
+
+      <WorkbenchSummaryStrip summary={workbenchSummary} period={trendPeriod} />
 
       {/* Middle Row: 3 Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -297,7 +299,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
                 <div className="flex-1 mx-3 bg-gray-100/90 h-2 rounded-full overflow-hidden">
                   <div
                     className="bg-[#10b981] h-full rounded-full transition-all duration-500"
-                    style={{ width: `${tag.percentage}%` }}
+                    style={{ width: `${getWorkbenchTagBarWidth(tag)}%` }}
                   ></div>
                 </div>
                 <span className="w-8 text-right font-medium text-gray-700">
@@ -317,62 +319,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
             </h2>
           </div>
 
-          <div className="flex items-center justify-around flex-1 py-3">
-            {/* SVG Donut / Pie Chart */}
-            <div className="relative w-36 h-36 shrink-0">
-              <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                {/* 康复理疗 55% -> yellow (#fbbf24) */}
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="35"
-                  fill="transparent"
-                  stroke="#fbbf24"
-                  strokeWidth="30"
-                  strokeDasharray="120.95 219.91"
-                  strokeDashoffset="0"
-                />
-                {/* 家政护理 28% -> teal/mint (#2dd4bf) */}
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="35"
-                  fill="transparent"
-                  stroke="#2dd4bf"
-                  strokeWidth="30"
-                  strokeDasharray="61.57 219.91"
-                  strokeDashoffset="-120.95"
-                />
-                {/* 上门体检 17% -> coral red (#f87171) */}
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="35"
-                  fill="transparent"
-                  stroke="#f87171"
-                  strokeWidth="30"
-                  strokeDasharray="37.38 219.91"
-                  strokeDashoffset="-182.52"
-                />
-              </svg>
-            </div>
-
-            {/* Legend */}
-            <div className="flex flex-col space-y-3 pl-2">
-              {SERVICE_RATIOS.map((item, i) => (
-                <div key={i} className="flex items-center space-x-2 text-xs">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: item.color }}
-                  ></span>
-                  <span className="text-gray-600">{item.name}</span>
-                  <span className="font-semibold text-gray-800 ml-1">
-                    {item.ratio}%
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
+          <WorkbenchDonutChart ratios={SERVICE_RATIOS} />
         </div>
       </div>
 
@@ -384,7 +331,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
             <h2 className="text-sm font-semibold text-gray-800">用户趋势统计</h2>
           </div>
           <div className="text-xs text-gray-400 font-mono">
-            统计周期: 2026-09-01 ~ 2026-09-18
+            统计周期: {trendPeriod}
           </div>
         </div>
 
@@ -410,7 +357,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
             </defs>
 
             {/* Horizontal Grid lines & Y Axis Labels */}
-            {[3500, 3000, 2500, 2000, 1500].map((val) => {
+            {axisTicks.map((val) => {
               const normalizedY = (val - minY) / (maxY - minY);
               const y = paddingTop + (1 - normalizedY) * plotHeight;
               return (
@@ -514,7 +461,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
             </div>
           )}
 
-          {/* X Axis Date Labels (2026-09-01 ~ 2026-09-18) */}
+          {/* X 轴日期标签，取自趋势数据日期 */}
           <div className="flex justify-between px-14 pt-1 text-[11px] text-gray-400">
             {USER_TREND_DATA.map((d, i) => (
               <span
@@ -535,12 +482,12 @@ export const Workbench: React.FC<WorkbenchProps> = ({
 
       {/* Lower Row: 2 Ranking Tables (Image 2) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Left: 支付榜TOP5商品排行 */}
+        {/* 左：支付榜商品排行，名次数由数据条数推导 */}
         <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)]">
           <div className="flex items-center space-x-2 mb-4">
             <span className="w-1.5 h-4 bg-[#10b981] rounded-full"></span>
             <h2 className="text-sm font-semibold text-gray-800">
-              支付榜TOP5商品排行
+              支付榜TOP{TOP_PRODUCTS.length}商品排行
             </h2>
           </div>
 
@@ -589,12 +536,12 @@ export const Workbench: React.FC<WorkbenchProps> = ({
           </div>
         </div>
 
-        {/* Right: 服务人员业绩TOP5排行 */}
+        {/* 右：服务人员业绩排行，名次数由数据条数推导 */}
         <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)]">
           <div className="flex items-center space-x-2 mb-4">
             <span className="w-1.5 h-4 bg-[#10b981] rounded-full"></span>
             <h2 className="text-sm font-semibold text-gray-800">
-              服务人员业绩TOP5排行
+              服务人员业绩TOP{TOP_STAFF.length}排行
             </h2>
           </div>
 
