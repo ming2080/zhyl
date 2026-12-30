@@ -1104,3 +1104,58 @@ export interface SettingsOpLogItem {
   module: string;
   detail: string;
 }
+
+// 客服会话（联系人 / 消息 / 可推荐商品，见 src/data/messageChatData.ts）
+
+export interface ChatContactOrder {
+  id: string;
+  status: string;
+  title: string;
+  orderTime: string; // 2026-09-15 14:12:07（倒序）
+  amount: string;
+  image: string;
+}
+
+export interface ChatContact {
+  id: string;
+  name: string;
+  nickname: string;
+  avatar: string;
+  lastMessage: string;
+  time: string;
+  unreadCount?: number;
+  tags: string[];
+  orders: ChatContactOrder[];
+}
+
+export interface ChatMessage {
+  id: string;
+  sender: 'staff' | 'user';
+  time: string;
+  text?: string;
+  productCard?: {
+    title: string;
+    price: string;
+    image: string;
+  };
+}
+
+export interface ChatProduct {
+  id: string;
+  title: string;
+  price: string;
+  image: string;
+}
+
+// 会话列表筛选：全部 / 仅未读
+export type ChatContactFilter = 'all' | 'unread';
+
+// 会话页汇总（全部由联系人、筛选结果与订单数据推导）
+export interface ChatSummary {
+  totalContacts: number;
+  filteredContacts: number;
+  unreadContacts: number;
+  unreadMessages: number;
+  totalOrders: number;
+  totalSpent: number;
+}
