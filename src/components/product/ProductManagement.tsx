@@ -30,498 +30,14 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ProductItem, ProductCategoryItem, ServiceItemDetail, ProductParamItem, GeneralSettingsData, SubPageId } from '../../types';
+import { INITIAL_CATEGORIES, INITIAL_SERVICE_ITEMS, INITIAL_PARAMS, INITIAL_GENERAL_SETTINGS, INITIAL_PRODUCTS, deriveProductStatusOptions, deriveProductCategoryOptions, deriveProductDateBounds, summarizeProducts } from '../../data/productData';
+import { ProductFilterBar } from './ProductFilterBar';
+import { ProductSummaryStrip } from './ProductSummaryStrip';
 
 interface ProductManagementProps {
   subPageId: SubPageId;
   onNotice: (msg: string) => void;
 }
-
-// Initial Category Data (Matching Screenshots 1 & 2 - Sorted by date/sort order descending)
-export const INITIAL_CATEGORIES: ProductCategoryItem[] = [
-  {
-    id: 'CAT_008',
-    sortOrder: 8,
-    name: '生活照料',
-    icon: 'Accessibility',
-    productCount: 100,
-    lastUpdater: '李明明',
-    lastUpdateTime: '2026-09-19 14:20:00',
-    status: '启用',
-  },
-  {
-    id: 'CAT_007',
-    sortOrder: 7,
-    name: '临床护理',
-    icon: 'Stethoscope',
-    productCount: 88,
-    lastUpdater: '王强',
-    lastUpdateTime: '2026-09-18 16:10:00',
-    status: '启用',
-  },
-  {
-    id: 'CAT_006',
-    sortOrder: 6,
-    name: '康复护理',
-    icon: 'HeartPulse',
-    productCount: 95,
-    lastUpdater: '陈主任',
-    lastUpdateTime: '2026-09-17 11:30:00',
-    status: '启用',
-  },
-  {
-    id: 'CAT_005',
-    sortOrder: 5,
-    name: '心理关怀',
-    icon: 'Smile',
-    productCount: 42,
-    lastUpdater: '院办李生',
-    lastUpdateTime: '2026-09-16 09:45:00',
-    status: '启用',
-  },
-  {
-    id: 'CAT_004',
-    sortOrder: 4,
-    name: '上门做饭',
-    icon: 'Utensils',
-    productCount: 76,
-    lastUpdater: '廖主管',
-    lastUpdateTime: '2026-09-14 17:00:00',
-    status: '启用',
-  },
-  {
-    id: 'CAT_003',
-    sortOrder: 3,
-    name: '健康管理',
-    icon: 'Activity',
-    productCount: 110,
-    lastUpdater: '孙经理',
-    lastUpdateTime: '2026-09-11 10:15:00',
-    status: '启用',
-  },
-  {
-    id: 'CAT_002',
-    sortOrder: 2,
-    name: '陪同就医',
-    icon: 'UserCheck',
-    productCount: 64,
-    lastUpdater: '张管理员',
-    lastUpdateTime: '2026-09-08 15:30:00',
-    status: '启用',
-  },
-  {
-    id: 'CAT_001',
-    sortOrder: 1,
-    name: '日常清洁',
-    icon: 'Sparkles',
-    productCount: 130,
-    lastUpdater: '钱工',
-    lastUpdateTime: '2026-09-03 08:20:00',
-    status: '启用',
-  },
-];
-
-// Initial Service Items Data (Matching Screenshots 7 & 8)
-export const INITIAL_SERVICE_ITEMS: ServiceItemDetail[] = [
-  {
-    id: 'ITEM_323009000_001',
-    name: '肌力增强训练',
-    code: '323009000-001',
-    durationHours: 2,
-    servicePeopleCount: 3,
-    commission: 900.00,
-    description: '肌力增强训练是一种通过特定的锻炼方法来增强肌肉力量和耐力的训练方式',
-    status: '启用',
-  },
-  {
-    id: 'ITEM_323009000_002',
-    name: '关节活动度维持与改善',
-    code: '323009000-002',
-    durationHours: 1.5,
-    servicePeopleCount: 2,
-    commission: 650.00,
-    description: '通过被动运动、牵伸运动恢复关节正常解剖活动范围',
-    status: '启用',
-  },
-  {
-    id: 'ITEM_323009000_003',
-    name: '平衡功能专项训练',
-    code: '323009000-003',
-    durationHours: 1,
-    servicePeopleCount: 1,
-    commission: 480.00,
-    description: '针对脑卒中后遗症患者建立重心转移能力与跌倒预警防范',
-    status: '启用',
-  },
-  {
-    id: 'ITEM_323009000_004',
-    name: '步态分析与矫正引导',
-    code: '323009000-004',
-    durationHours: 2,
-    servicePeopleCount: 2,
-    commission: 800.00,
-    description: '利用便携步态评估仪矫正划圈步态，协助重获平稳行走能力',
-    status: '启用',
-  },
-  {
-    id: 'ITEM_323009000_005',
-    name: '吞咽功能障碍康复指导',
-    code: '323009000-005',
-    durationHours: 1,
-    servicePeopleCount: 1,
-    commission: 520.00,
-    description: '含咽部冰刺激、器官抗阻练习与安全进食防呛咳示范',
-    status: '启用',
-  },
-  {
-    id: 'ITEM_323009000_006',
-    name: '语言能力再康复训练',
-    code: '323009000-006',
-    durationHours: 1.5,
-    servicePeopleCount: 1,
-    commission: 600.00,
-    description: '针对失语症进行构音器官运动及听理解表达沟通能力诱导',
-    status: '启用',
-  },
-  {
-    id: 'ITEM_323009000_007',
-    name: '神经易化技术理疗',
-    code: '323009000-007',
-    durationHours: 2,
-    servicePeopleCount: 2,
-    commission: 880.00,
-    description: '运用Bobath与PNF技术抑制异常反射，促进正常运动模式建立',
-    status: '启用',
-  },
-  {
-    id: 'ITEM_323009000_008',
-    name: '认知功能激活干预',
-    code: '323009000-008',
-    durationHours: 1,
-    servicePeopleCount: 1,
-    commission: 450.00,
-    description: '运用注意力训练卡片与回忆疗法延缓认知减退进程',
-    status: '启用',
-  },
-];
-
-// Initial Product Parameters Data (Matching Screenshots 7 & 8, Sorted strictly descending by date)
-export const INITIAL_PARAMS: ProductParamItem[] = [
-  {
-    id: 'PARAM_010',
-    sortOrder: 10,
-    name: '检测项目',
-    serviceType: '家政护工/上门体检',
-    paramType: '文本',
-    isRequired: true,
-    placeholder: '请填写具体体检或检测项目名称',
-    lastUpdater: '李明明',
-    lastUpdateTime: '2026-09-19 15:30:00',
-    status: '启用',
-  },
-  {
-    id: 'PARAM_009',
-    sortOrder: 9,
-    name: '适用年龄',
-    serviceType: '家政护工/上门体检',
-    paramType: '文本',
-    isRequired: false,
-    placeholder: '请输入适用的年龄段范围',
-    lastUpdater: '王强',
-    lastUpdateTime: '2026-09-18 16:45:12',
-    status: '启用',
-  },
-  {
-    id: 'PARAM_008',
-    sortOrder: 8,
-    name: '适用面积',
-    serviceType: '家政护工/上门体检',
-    paramType: '文本',
-    isRequired: true,
-    placeholder: '请输入服务覆盖建筑面积',
-    lastUpdater: '陈主任',
-    lastUpdateTime: '2026-09-17 11:20:00',
-    status: '启用',
-  },
-  {
-    id: 'PARAM_007',
-    sortOrder: 7,
-    name: '适用场景',
-    serviceType: '家政护工/上门体检',
-    paramType: '下拉单选',
-    isRequired: true,
-    placeholder: '请选择使用场景',
-    lastUpdater: '院办李生',
-    lastUpdateTime: '2026-09-16 09:10:05',
-    status: '启用',
-  },
-  {
-    id: 'PARAM_006',
-    sortOrder: 6,
-    name: '适用范围',
-    serviceType: '家政护工/上门体检',
-    paramType: '文本',
-    isRequired: true,
-    placeholder: '请选择具体服务范围',
-    lastUpdater: '廖主管',
-    lastUpdateTime: '2026-09-14 14:00:00',
-    status: '启用',
-  },
-  {
-    id: 'PARAM_005',
-    sortOrder: 5,
-    name: '超时费用',
-    serviceType: '家政护工/上门体检',
-    paramType: '数字',
-    isRequired: false,
-    placeholder: '超时每小时加收费用（元）',
-    lastUpdater: '孙经理',
-    lastUpdateTime: '2026-09-12 10:25:30',
-    status: '启用',
-  },
-  {
-    id: 'PARAM_004',
-    sortOrder: 4,
-    name: '治疗方法',
-    serviceType: '家政护工/上门体检',
-    paramType: '下拉单选',
-    isRequired: true,
-    placeholder: '请选择理疗或治疗手段',
-    lastUpdater: '张管理员',
-    lastUpdateTime: '2026-09-09 16:15:00',
-    status: '启用',
-  },
-  {
-    id: 'PARAM_003',
-    sortOrder: 3,
-    name: '疗程',
-    serviceType: '家政护工/上门体检',
-    paramType: '数字',
-    isRequired: true,
-    placeholder: '请输入建议疗程次数',
-    lastUpdater: '钱工',
-    lastUpdateTime: '2026-09-06 11:00:00',
-    status: '启用',
-  },
-  {
-    id: 'PARAM_002',
-    sortOrder: 2,
-    name: '适用人群',
-    serviceType: '家政护工/上门体检',
-    paramType: '文本',
-    isRequired: true,
-    placeholder: '请输入适宜接诊的长者健康状况',
-    lastUpdater: '赵医生',
-    lastUpdateTime: '2026-09-04 09:30:00',
-    status: '启用',
-  },
-  {
-    id: 'PARAM_001',
-    sortOrder: 1,
-    name: '注意事项',
-    serviceType: '家政护工/上门体检',
-    paramType: '文本',
-    isRequired: false,
-    placeholder: '请输入服务禁忌症及特殊照护提示',
-    lastUpdater: '管理员',
-    lastUpdateTime: '2026-09-02 08:15:00',
-    status: '启用',
-  },
-];
-
-// Initial General Settings Data (Matching Screenshot 9)
-export const INITIAL_GENERAL_SETTINGS: GeneralSettingsData = {
-  orderButtonName: '立即预约',
-  enablePraiseRate: true,
-  enableDetailStaff: true,
-  displayStaffCount: 5,
-  enableProductSales: true,
-};
-
-// Initial Products Data (Matching Screenshots 3 - 6, Sorted strictly descending by date 2026-09-01 to 2026-09-19)
-export const INITIAL_PRODUCTS: ProductItem[] = [
-  {
-    id: 'PROD_323009000',
-    code: '323009000',
-    title: '脑中风术后康复理疗套餐',
-    thumbnail: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=160&auto=format&fit=crop&q=80',
-    category: '护理复健',
-    tags: ['脑血管疾病', '运动疗法'],
-    moduleCategory: '康复理疗',
-    price: 1990.00,
-    originalPrice: 2400.00,
-    salesCount: 128,
-    commission: 600.00,
-    durationHours: 2,
-    servicePeopleCount: 2,
-    status: '已上架',
-    lastUpdater: '李明明',
-    lastUpdateTime: '2026-09-19 10:09:09',
-    remarks: '由持有执业医师/物理治疗师资格证书人员上门一对一操作。',
-    scene: '上门居家',
-    area: '不限',
-    scope: '肢体肌力训练、平衡训练、步态矫正与语言诱导',
-    overtimeFee: 80.00,
-    detailsHtml: '肌力增强训练是一种通过特定的锻炼方法来增强肌肉力量和耐力的训练方式。',
-    validityPeriod: '购买后60天内有效',
-    bookingRules: '需提供近期医院出院小结及评估报告，请提前24小时预约',
-  },
-  {
-    id: 'PROD_323009001',
-    code: '323009001',
-    title: '日常清洁 2小时1人急速清洁全程质保',
-    thumbnail: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=160&auto=format&fit=crop&q=80',
-    category: '生活照料',
-    tags: ['保洁护理', '上门清洁'],
-    moduleCategory: '家政护理',
-    price: 300.00,
-    originalPrice: 380.00,
-    salesCount: 340,
-    commission: 120.00,
-    durationHours: 2,
-    servicePeopleCount: 1,
-    status: '已上架',
-    lastUpdater: '王强',
-    lastUpdateTime: '2026-09-18 16:30:22',
-    remarks: '适用居家日常深度保洁及长者房间整理消毒。',
-    scene: '居家室内',
-    area: '80平米以内',
-    scope: '卧室、客厅、厨房明面清理及卫生间高温除菌',
-    overtimeFee: 50.00,
-    detailsHtml: '包含地面蒸汽除菌、家具除尘、窗户擦拭及餐具消毒。',
-    validityPeriod: '购买后30天内有效',
-    bookingRules: '请提前24小时预约',
-  },
-  {
-    id: 'PROD_323009002',
-    code: '323009002',
-    title: '失能长者助浴洗头全套定制服务',
-    thumbnail: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?w=160&auto=format&fit=crop&q=80',
-    category: '适老助浴',
-    tags: ['适老助浴', '失能照护'],
-    moduleCategory: '家政护理',
-    price: 260.00,
-    originalPrice: 320.00,
-    salesCount: 210,
-    commission: 100.00,
-    durationHours: 1,
-    servicePeopleCount: 2,
-    status: '已上架',
-    lastUpdater: '陈主任',
-    lastUpdateTime: '2026-09-17 14:15:10',
-    remarks: '双人携充气浴缸上门，配备防滑与生命体征监测仪。',
-    scene: '卧床长者房间',
-    area: '床边空间2平米',
-    scope: '洗头、全身擦浴/泡浴、指甲剪修、润肤涂抹',
-    overtimeFee: 40.00,
-    detailsHtml: '采用专利折叠助浴设备，让卧床老人重获舒适清爽。',
-    validityPeriod: '购买后30天内有效',
-    bookingRules: '服务前需确认老人血压及心率正常',
-  },
-  {
-    id: 'PROD_323009003',
-    code: '323009003',
-    title: '上门常规心电图与采血体检',
-    thumbnail: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=160&auto=format&fit=crop&q=80',
-    category: '专业体检',
-    tags: ['上门体检', '慢病筛查'],
-    moduleCategory: '上门体检',
-    price: 350.00,
-    originalPrice: 420.00,
-    salesCount: 180,
-    commission: 150.00,
-    durationHours: 1,
-    servicePeopleCount: 1,
-    status: '已上架',
-    lastUpdater: '院办李生',
-    lastUpdateTime: '2026-09-15 09:20:45',
-    remarks: '包含静脉采血（血常规/生化/血糖）及便携心电图监测。',
-    scene: '居家室内',
-    area: '不限',
-    scope: '静脉血采样、12导联心电图采集与三甲医生在线解读',
-    overtimeFee: 0.00,
-    detailsHtml: '资深护士带冷链采样箱上门，电子报告24小时内送达。',
-    validityPeriod: '购买后15天内有效',
-    bookingRules: '采样早晨保持空腹状态',
-  },
-  {
-    id: 'PROD_323009004',
-    code: '323009004',
-    title: '重症长者24小时专护巡视',
-    thumbnail: 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=160&auto=format&fit=crop&q=80',
-    category: '专项照护',
-    tags: ['重症护理', '24小时专护'],
-    moduleCategory: '家政护理',
-    price: 680.00,
-    originalPrice: 800.00,
-    salesCount: 88,
-    commission: 300.00,
-    durationHours: 24,
-    servicePeopleCount: 1,
-    status: '已上架',
-    lastUpdater: '廖主管',
-    lastUpdateTime: '2026-09-12 17:10:00',
-    remarks: '资深护工一对一全程跟进，详细记录护理日志。',
-    scene: '居家/医院病房',
-    area: '不限',
-    scope: '翻身扣背、鼻饲喂食、导尿管护理、生命体征定时检测',
-    overtimeFee: 60.00,
-    detailsHtml: '全天候专业陪伴，减轻家属看护负担。',
-    validityPeriod: '指定日期有效',
-    bookingRules: '提前48小时预订以便排班',
-  },
-  {
-    id: 'PROD_323009005',
-    code: '323009005',
-    title: '认知症（阿尔茨海默）感官刺激康复',
-    thumbnail: 'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?w=160&auto=format&fit=crop&q=80',
-    category: '护理复健',
-    tags: ['认知症', '感官训练'],
-    moduleCategory: '康复理疗',
-    price: 520.00,
-    originalPrice: 650.00,
-    salesCount: 45,
-    commission: 220.00,
-    durationHours: 1.5,
-    servicePeopleCount: 1,
-    status: '已下架',
-    lastUpdater: '孙经理',
-    lastUpdateTime: '2026-09-08 11:05:30',
-    remarks: '结合音乐疗法与怀旧训练延缓认知退化。',
-    scene: '居家活动室',
-    area: '不限',
-    scope: '认知激活引导、情绪抚慰、定向力恢复锻炼',
-    overtimeFee: 50.00,
-    detailsHtml: '非药物干预疗法，促进老人大脑活力。',
-    validityPeriod: '购买后30天有效',
-    bookingRules: '家属需全程陪同协助',
-  },
-  {
-    id: 'PROD_323009006',
-    code: '323009006',
-    title: '全套中医拔罐刮痧与经络疏通',
-    thumbnail: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=160&auto=format&fit=crop&q=80',
-    category: '中医保健',
-    tags: ['中医理疗', '刮痧拔罐'],
-    moduleCategory: '康复理疗',
-    price: 320.00,
-    originalPrice: 400.00,
-    salesCount: 156,
-    commission: 140.00,
-    durationHours: 1,
-    servicePeopleCount: 1,
-    status: '已上架',
-    lastUpdater: '赵医生',
-    lastUpdateTime: '2026-09-03 08:30:00',
-    remarks: '无烟温针拔罐，舒筋通络改善气血。',
-    scene: '居家床榻',
-    area: '不限',
-    scope: '背部刮痧、关元/足三里温灸与关节疏理',
-    overtimeFee: 40.00,
-    detailsHtml: '传统中医理疗，缓解老年性肩颈腰腿酸痛。',
-    validityPeriod: '购买后30天有效',
-    bookingRules: '饭后1小时内不宜理疗',
-  },
-];
 
 export const ProductManagement: React.FC<ProductManagementProps> = ({ subPageId, onNotice }) => {
   // Main Data States
@@ -556,6 +72,7 @@ export const ProductManagement: React.FC<ProductManagementProps> = ({ subPageId,
   // Filters State
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -1050,18 +567,24 @@ export const ProductManagement: React.FC<ProductManagementProps> = ({ subPageId,
     return products
       .filter((p) => {
         if (statusFilter && p.status !== statusFilter) return false;
+        if (categoryFilter && p.category !== categoryFilter) return false;
         if (minPrice && p.price < parseFloat(minPrice)) return false;
         if (maxPrice && p.price > parseFloat(maxPrice)) return false;
         if (startDate && p.lastUpdateTime.slice(0, 10) < startDate) return false;
         if (endDate && p.lastUpdateTime.slice(0, 10) > endDate) return false;
         if (keyword) {
           const q = keyword.trim().toLowerCase();
-          return p.title.toLowerCase().includes(q) || p.code.includes(q) || p.lastUpdater.toLowerCase().includes(q);
+          return p.title.toLowerCase().includes(q) || p.code.includes(q) || p.lastUpdater.toLowerCase().includes(q) || p.category.includes(keyword.trim()) || (p.tags ?? []).some((t) => t.includes(keyword.trim()));
         }
         return true;
       })
       .sort((a, b) => new Date(b.lastUpdateTime).getTime() - new Date(a.lastUpdateTime).getTime());
-  }, [products, statusFilter, minPrice, maxPrice, startDate, endDate, keyword]);
+  }, [products, statusFilter, categoryFilter, minPrice, maxPrice, startDate, endDate, keyword]);
+
+  const productStatusOptions = useMemo(() => deriveProductStatusOptions(products), [products]);
+  const productCategoryOptions = useMemo(() => deriveProductCategoryOptions(products), [products]);
+  const productDateBounds = useMemo(() => deriveProductDateBounds(products), [products]);
+  const productSummary = useMemo(() => summarizeProducts(filteredProducts), [filteredProducts]);
 
   // Filtered Category List (Screenshot 1 - sorted by lastUpdateTime descending)
   const filteredCategories = useMemo(() => {
@@ -2438,105 +1961,34 @@ export const ProductManagement: React.FC<ProductManagementProps> = ({ subPageId,
   // RENDER 3: Standard Product List View (Screenshot 3)
   return (
     <div className="p-6 max-w-[1600px] mx-auto text-xs space-y-6">
-      {/* Filter Card (Screenshot 3) */}
-      <div className="bg-white rounded-xl p-6 border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-4">
-        <div className="flex items-center space-x-2.5 pb-2">
-          <span className="w-1 h-4 bg-[#10b981] rounded-full"></span>
-          <h1 className="text-sm font-semibold text-gray-800">{pageTitle}</h1>
-        </div>
+      <ProductFilterBar
+        pageTitle={pageTitle}
+        statusFilter={statusFilter}
+        onStatusChange={setStatusFilter}
+        statusOptions={productStatusOptions}
+        categoryFilter={categoryFilter}
+        onCategoryChange={setCategoryFilter}
+        categoryOptions={productCategoryOptions}
+        minPrice={minPrice}
+        onMinPriceChange={setMinPrice}
+        maxPrice={maxPrice}
+        onMaxPriceChange={setMaxPrice}
+        startDate={startDate}
+        onStartDateChange={setStartDate}
+        endDate={endDate}
+        onEndDateChange={setEndDate}
+        dateMin={productDateBounds.min}
+        dateMax={productDateBounds.max}
+        keyword={keyword}
+        onKeywordChange={setKeyword}
+        onSearch={() => onNotice(`已检索到 ${filteredProducts.length} 条符合条件的商品`)}
+        onReset={() => {
+          setStatusFilter(''); setCategoryFilter(''); setMinPrice(''); setMaxPrice(''); setStartDate(''); setEndDate(''); setKeyword('');
+          onNotice('已重置筛选条件');
+        }}
+      />
 
-        {/* Row 1 Filter Inputs */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
-          {/* 状态 */}
-          <div className="flex items-center space-x-2">
-            <span className="text-gray-500 whitespace-nowrap w-10">状态</span>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="flex-1 px-3 py-1.5 border border-gray-200 rounded-md text-gray-700 bg-white focus:outline-none focus:border-[#10b981]"
-            >
-              <option value="">请选择</option>
-              <option value="已上架">已上架</option>
-              <option value="已下架">已下架</option>
-            </select>
-          </div>
-
-          {/* 价格区间 */}
-          <div className="flex items-center space-x-2 md:col-span-2">
-            <span className="text-gray-500 whitespace-nowrap w-10">价格</span>
-            <div className="flex items-center space-x-2 flex-1">
-              <input
-                type="number"
-                value={minPrice}
-                onChange={(e) => setMinPrice(e.target.value)}
-                placeholder="最低价格"
-                className="flex-1 px-2.5 py-1.5 border border-gray-200 rounded-md text-gray-700 focus:outline-none focus:border-[#10b981]"
-              />
-              <span className="text-gray-400">-</span>
-              <input
-                type="number"
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
-                placeholder="最高价格"
-                className="flex-1 px-2.5 py-1.5 border border-gray-200 rounded-md text-gray-700 focus:outline-none focus:border-[#10b981]"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Row 2 Filter Inputs */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4 pt-1">
-          {/* 选择日期 */}
-          <div className="flex items-center space-x-2 w-full md:w-auto min-w-[340px]">
-            <span className="text-gray-500 whitespace-nowrap w-16">选择日期</span>
-            <div className="flex items-center space-x-2 flex-1">
-              <input
-                type="date"
-                min="2026-09-01"
-                max="2026-09-19"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="flex-1 px-2.5 py-1.5 border border-gray-200 rounded-md text-gray-700 text-xs focus:outline-none focus:border-[#10b981]"
-              />
-              <span className="text-gray-400">~</span>
-              <input
-                type="date"
-                min="2026-09-01"
-                max="2026-09-19"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="flex-1 px-2.5 py-1.5 border border-gray-200 rounded-md text-gray-700 text-xs focus:outline-none focus:border-[#10b981]"
-              />
-            </div>
-          </div>
-
-          {/* Search Input & Action Buttons */}
-          <div className="flex items-center space-x-3 w-full md:w-auto flex-1 max-w-md">
-            <input
-              type="text"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="请输入关键字"
-              className="flex-1 px-3 py-1.5 border border-gray-200 rounded-md text-gray-700 focus:outline-none focus:border-[#10b981]"
-            />
-            <button
-              onClick={() => onNotice(`已检索到 ${filteredProducts.length} 条符合条件的商品`)}
-              className="p-2 bg-[#10b981] hover:bg-[#059669] text-white rounded-md transition-colors shrink-0"
-            >
-              <Search className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => {
-                setStatusFilter(''); setMinPrice(''); setMaxPrice(''); setStartDate(''); setEndDate(''); setKeyword('');
-                onNotice('已重置筛选条件');
-              }}
-              className="p-2 border border-gray-200 hover:bg-gray-50 text-gray-500 rounded-md transition-colors shrink-0"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <ProductSummaryStrip summary={productSummary} selectedCount={selectedIds.length} />
 
       {/* Main Product Table Card (Screenshot 3) */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] overflow-hidden">

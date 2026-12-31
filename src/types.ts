@@ -487,6 +487,16 @@ export interface ProductItem {
   bookingRules?: string;
 }
 
+// 商品汇总：由当前筛选结果推导，不在页面写死
+export interface ProductSummary {
+  total: number;
+  onShelf: number;
+  offShelf: number;
+  totalSales: number;
+  averagePrice: number;
+  categoryCount: number;
+}
+
 export interface ProductCategoryItem {
   id: string;
   sortOrder: number;
